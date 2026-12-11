@@ -6,7 +6,7 @@ kotlin = "2.5.0"
 androidGradlePlugin = "9.5.3"
 gmsPlugin = "4.6.0"
 ksp = "2.3.15"
-dokka = "2.3.0"
+dokka = "2.3.1"
 dokkaMermaid = "0.6.0"
 secrets = "2.0.1"
 dependencyGuard = "0.5.0"
@@ -56,7 +56,7 @@ androidxCredentials = "1.6.0"
 identityGoogleId = "1.2.1"
 
 # ... FIREBASE ...
-firebaseBom = "35.2.0"
+firebaseBom = "35.3.0"
 firebaseCrashlyticsPlugin = "3.0.8"
 firebasePerfPlugin = "2.0.2"
 

@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: ✅ Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v6.4.1
+        uses: gradle/actions/wrapper-validation@v6.5.0
 
       - name: 📜 Copy CI gradle.properties
         run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
@@ -35,7 +35,7 @@ jobs:
           cache: gradle
 
       - name: ⚙️ Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
 
       - name: 🧼 Run Spotless Check
         run: ./gradlew spotlessCheck --init-script gradle/init.gradle.kts --no-configuration-cache
@@ -77,7 +77,7 @@ jobs:
           cache: gradle
 
       - name: ⚙️ Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
 
       # Detects drift between the release runtime classpath and app/dependencies/. Renovate can't
       # regenerate the baseline itself, so on its PRs CI does it and commits the result; anywhere
@@ -104,7 +104,7 @@ jobs:
       # https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/skipping-workflow-runs
       - name: 🤖 Commit Dependency Baseline
         if: steps.dependency_guard_baseline.outcome == 'success'
-        uses: stefanzweifel/git-auto-commit-action@v7.2.1
+        uses: stefanzweifel/git-auto-commit-action@v7.3.1
         with:
           file_pattern: 'app/dependencies/*.txt'
           commit_message: '📌 chore(deps): update Dependency Guard baseline [no-task] [skip ci]'
