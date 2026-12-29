@@ -103,7 +103,7 @@ internal fun KClass<out CoroutineWorker>.delegatedData(
 /**
  * A proxy Worker that delegates work to another [CoroutineWorker] created via [HiltWorkerFactory].
  *
- * WorkManager constructs this proxy, which reads the target class name from [delegatedData],
+ * WorkManager constructs this proxy, which reads the target class name from `delegatedData`,
  * obtains [HiltWorkerFactory] through the application entry point, and creates the target.
  * It forwards [doWork] and [getForegroundInfo]; this is not a general forwarding wrapper for
  * every Worker lifecycle callback.
@@ -117,7 +117,6 @@ internal fun KClass<out CoroutineWorker>.delegatedData(
  * @param workerParams The worker parameters containing input data with the delegate Worker class name
  *
  * @see HiltWorkerFactoryEntryPoint
- * @see delegatedData
  * @see SyncWorker
  */
 class DelegatingWorker(

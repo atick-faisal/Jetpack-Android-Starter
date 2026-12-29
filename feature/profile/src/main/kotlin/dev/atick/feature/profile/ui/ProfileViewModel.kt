@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 /**
- * [ViewModel] for [ProfileScreen].
+ * [ViewModel] for `ProfileScreen`.
  *
  * @param profileRepository [ProfileRepository].
  */
