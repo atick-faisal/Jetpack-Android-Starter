@@ -16,28 +16,30 @@
 
 package dev.atick.firebase.auth.data
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import androidx.credentials.CreatePasswordRequest
-import androidx.credentials.CreatePasswordResponse
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPasswordOption
 import androidx.credentials.PasswordCredential
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import dev.atick.core.di.IoDispatcher
+import dev.atick.core.utils.suspendRunCatching
 import dev.atick.firebase.auth.config.Config
 import dev.atick.firebase.auth.model.AuthUser
 import dev.atick.firebase.auth.model.asAuthUser
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -47,10 +49,6 @@ import javax.inject.Inject
  * @param credentialManager The [CredentialManager] for handling credential operations.
  * @param ioDispatcher The [CoroutineDispatcher] for executing suspend functions in an IO context.
  */
-// CredentialManagerMisuse looks for NoCredentialException use somewhere in the project.
-// These calls propagate errors to repository Result wrappers; no distinct no-credential path exists.
-// https://googlesamples.github.io/android-custom-lint-rules/checks/CredentialManagerMisuse.md.html
-@SuppressLint("CredentialManagerMisuse")
 internal class AuthDataSourceImpl @Inject constructor(
     private val firebaseAuth: FirebaseAuth,
     private val credentialManager: CredentialManager,
@@ -68,16 +66,14 @@ internal class AuthDataSourceImpl @Inject constructor(
      * Look for saved credentials.
      *
      * @param activity The activity instance.
-     * @return The authenticated [AuthUser] upon successful sign-in.
+     * @return The authenticated [AuthUser], or null if nothing is saved or the user dismissed the picker.
      */
-    override suspend fun signInWithSavedCredentials(activity: Activity): AuthUser {
-        val request = getSignInRequest()
-        return withContext(ioDispatcher) {
-            val result = credentialManager.getCredential(
-                request = request,
-                context = activity,
-            )
-            handleAuthResult(result)
+    override suspend fun signInWithSavedCredentials(activity: Activity): AuthUser? {
+        return try {
+            signInWithCredentialManager(activity, getSignInRequest())
+        } catch (_: NoCredentialException) {
+            // The app looks for saved credentials unprompted, so finding none is not an error.
+            null
         }
     }
 
@@ -115,12 +111,18 @@ internal class AuthDataSourceImpl @Inject constructor(
     ): AuthUser {
         return withContext(ioDispatcher) {
             val user = firebaseAuth.createUserWithEmailAndPassword(email, password).await().user!!
-            user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name).build())
-                .await()
 
-            // Save credentials
-            val request = CreatePasswordRequest(email, password)
-            credentialManager.createCredential(activity, request) as CreatePasswordResponse
+            // The account exists from here on, so a failure below must not fail the registration:
+            // retrying would be rejected because the email is already in use.
+            suspendRunCatching {
+                user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name).build())
+                    .await()
+            }.onFailure { Timber.w(it, "Could not set the display name of the new account") }
+
+            suspendRunCatching {
+                credentialManager.createCredential(activity, CreatePasswordRequest(email, password))
+            }.onFailure { Timber.w(it, "Password was not saved to Credential Manager") }
+
             user.asAuthUser()
         }
     }
@@ -129,35 +131,19 @@ internal class AuthDataSourceImpl @Inject constructor(
      * Sign in with Google.
      *
      * @param activity The activity context.
-     * @return The authenticated [AuthUser] upon successful sign-in.
+     * @return The authenticated [AuthUser], or null if the user dismissed the picker.
      */
-    override suspend fun signInWithGoogle(activity: Activity): AuthUser {
-        val request = getSignInRequest()
-        return withContext(ioDispatcher) {
-            val result = credentialManager.getCredential(
-                request = request,
-                context = activity,
-            )
-            handleAuthResult(result)
-        }
-    }
+    override suspend fun signInWithGoogle(activity: Activity): AuthUser? =
+        signInWithCredentialManager(activity, getGoogleRequest())
 
     /**
      * Register with Google.
      *
      * @param activity The activity context.
-     * @return The authenticated [AuthUser] upon successful registration.
+     * @return The authenticated [AuthUser], or null if the user dismissed the picker.
      */
-    override suspend fun registerWithGoogle(activity: Activity): AuthUser {
-        val request = registerWithGoogleRequest()
-        return withContext(ioDispatcher) {
-            val result = credentialManager.getCredential(
-                request = request,
-                context = activity,
-            )
-            handleAuthResult(result)
-        }
-    }
+    override suspend fun registerWithGoogle(activity: Activity): AuthUser? =
+        signInWithCredentialManager(activity, getGoogleRequest())
 
     /**
      * Sign out the currently authenticated user.
@@ -169,9 +155,34 @@ internal class AuthDataSourceImpl @Inject constructor(
     }
 
     /**
-     * Get the sign-in request for Google and Password Auth.
+     * Ask the user to pick a credential and sign in to Firebase with it.
      *
-     * @return The [GetCredentialRequest] for Google sign-in.
+     * @param activity The activity instance.
+     * @param request The credentials to offer.
+     * @return The authenticated [AuthUser], or null if the user dismissed the picker.
+     */
+    private suspend fun signInWithCredentialManager(
+        activity: Activity,
+        request: GetCredentialRequest,
+    ): AuthUser? {
+        return withContext(ioDispatcher) {
+            val result = try {
+                credentialManager.getCredential(
+                    request = request,
+                    context = activity,
+                )
+            } catch (_: GetCredentialCancellationException) {
+                // Despite its name this is not a CancellationException; the coroutine is still active.
+                return@withContext null
+            }
+            handleAuthResult(result)
+        }
+    }
+
+    /**
+     * Get the request for credentials the user has already used with this app.
+     *
+     * @return The [GetCredentialRequest] for saved passwords and authorized Google accounts.
      */
     private fun getSignInRequest(): GetCredentialRequest {
         val getPasswordOption = GetPasswordOption()
@@ -186,11 +197,11 @@ internal class AuthDataSourceImpl @Inject constructor(
     }
 
     /**
-     * Get the registration request for Google.
+     * Get the request behind the "Sign in with Google" and "Sign up with Google" buttons.
      *
-     * @return The [GetCredentialRequest] for Google registration.
+     * @return The [GetCredentialRequest] for any Google account on the device.
      */
-    private fun registerWithGoogleRequest(): GetCredentialRequest {
+    private fun getGoogleRequest(): GetCredentialRequest {
         // Include Google accounts that have not previously authorized this app.
         val signInRequestOptions = GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
             .setServerClientId(Config.WEB_CLIENT_ID).setAutoSelectEnabled(false).build()

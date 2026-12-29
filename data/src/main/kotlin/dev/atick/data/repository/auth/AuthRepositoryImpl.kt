@@ -44,8 +44,9 @@ internal class AuthRepositoryImpl @Inject constructor(
      */
     override suspend fun signInWithSavedCredentials(activity: Activity): Result<Unit> {
         return suspendRunCatching {
-            val user = authDataSource.signInWithSavedCredentials(activity)
-            userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            authDataSource.signInWithSavedCredentials(activity)?.let { user ->
+                userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            }
         }
     }
 
@@ -97,8 +98,9 @@ internal class AuthRepositoryImpl @Inject constructor(
      */
     override suspend fun signInWithGoogle(activity: Activity): Result<Unit> {
         return suspendRunCatching {
-            val user = authDataSource.signInWithGoogle(activity)
-            userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            authDataSource.signInWithGoogle(activity)?.let { user ->
+                userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            }
         }
     }
 
@@ -111,8 +113,9 @@ internal class AuthRepositoryImpl @Inject constructor(
      */
     override suspend fun registerWithGoogle(activity: Activity): Result<Unit> {
         return suspendRunCatching {
-            val user = authDataSource.registerWithGoogle(activity)
-            userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            authDataSource.registerWithGoogle(activity)?.let { user ->
+                userPreferencesDataSource.setUserProfile(user.asPreferencesUserProfile())
+            }
         }
     }
 

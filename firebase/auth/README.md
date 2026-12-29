@@ -8,7 +8,7 @@ Manager for saved credentials and Google account selection.
 | API | What it does |
 |---|---|
 | `AuthDataSource` / `AuthDataSourceImpl` | `signInWithEmailAndPassword`, `registerWithEmailAndPassword`, `signInWithSavedCredentials(activity)`, `signInWithGoogle(activity)`, `registerWithGoogle(activity)`, `signOut()` |
-| `getSignInRequest()` / `registerWithGoogleRequest()` | Two separate `GetCredentialRequest` builders — see the Gotcha below |
+| `getSignInRequest()` / `getGoogleRequest()` | Two separate `GetCredentialRequest` builders — see the Gotcha below |
 
 Private builder excerpt; other options and the returned request are omitted.
 
@@ -23,10 +23,12 @@ private fun getSignInRequest(): GetCredentialRequest {
 
 ## Gotchas
 
-- The sign-in request offers saved passwords and previously authorized Google accounts. The
-  registration request removes the Google-account filter. Both Google paths use Firebase
+- The saved-credentials request offers saved passwords and previously authorized Google accounts. The
+  Google buttons offer every Google account on the device. Both Google paths use Firebase
   `signInWithCredential`, which can create a Firebase user on first success; filtering is not a
-  Firebase account-existence check. Sign-in does not automatically retry with the filter disabled.
+  Firebase account-existence check.
+- The three credential-picker methods return null when the user dismisses the picker. Do not turn
+  that into a `CancellationException`: the UI state helpers would leave loading stuck on.
 - Configure Firebase, signing fingerprints and `GOOGLE_WEB_CLIENT_ID` as described in the setup
   guide before using Google credentials. The private request builders above are implementation
   details; consumers use `AuthDataSource`.

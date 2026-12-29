@@ -260,10 +260,11 @@ confirm the expected Firebase user signs in on that variant.
 
 **Check:** Preserve the exception type: provider availability, cancellation and no matching
 credential are different outcomes. Check the device's credential provider/Play Services support.
-The sign-in request filters Google accounts to previously authorized ones; registration removes that filter.
+The saved-credentials prompt only offers saved passwords and previously authorized Google accounts;
+the Google buttons offer every Google account on the device.
 
 **Fix and verify:** Follow [Credential Manager setup and account filtering](firebase.md#credential-manager-sign-in-vs-register).
-Use registration for first Google authorization and verify sign-in afterward. Update/configure a
+Add a Google account to the device if the Google buttons find none. Update/configure a
 supported provider when availability is the failure; Android version alone does not identify it.
 </details>
 

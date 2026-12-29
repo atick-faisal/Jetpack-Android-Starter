@@ -87,8 +87,8 @@ Review configuration changes before staging; do not rely on the hint to hide the
 ## Credential Manager: Sign-In vs. Register
 
 Google auth goes through Android's Credential Manager API
-(`firebase/auth/.../AuthDataSourceImpl.kt`), which builds two different requests depending on
-whether the user is signing in or registering:
+(`firebase/auth/.../AuthDataSourceImpl.kt`), which builds two different requests: one for the saved
+credentials offered when the sign-in screen opens, and one for the Google buttons on both screens:
 
 ```kotlin
 private fun getSignInRequest(): GetCredentialRequest {
@@ -102,15 +102,15 @@ private fun getSignInRequest(): GetCredentialRequest {
         .build()
 }
 
-private fun registerWithGoogleRequest(): GetCredentialRequest {
+private fun getGoogleRequest(): GetCredentialRequest {
     val signInRequestOptions = GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false)
         .setServerClientId(Config.WEB_CLIENT_ID).setAutoSelectEnabled(false).build()
     return GetCredentialRequest.Builder().addCredentialOption(signInRequestOptions).build()
 }
 ```
 
-The sign-in request includes saved passwords and filters Google choices to previously authorized
-accounts. The registration request removes that Google-account filter. This controls which
+The saved-credentials request includes saved passwords and filters Google choices to previously
+authorized accounts. The Google request offers every Google account on the device. This controls which
 credentials Credential Manager offers, not whether a Firebase user already exists. Both Google
 paths pass the selected token to `FirebaseAuth.signInWithCredential`, which can create a Firebase
 user on first successful sign-in. Email/password registration instead calls
@@ -118,8 +118,14 @@ user on first successful sign-in. Email/password registration instead calls
 
 See the [Credential Manager account-filter contract](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation)
 and [Firebase's first-sign-in behavior](https://firebase.google.com/docs/auth/android/google-signin#next_steps).
-For a first Google authorization, use the app's registration flow; the sign-in request does not
-implement an automatic retry with the filter disabled.
+
+Dismissing the picker is not an error, and neither is having no saved credentials when the sign-in
+screen opens: the data source returns null and the user stays signed out. Tapping a Google button
+with no Google account on the device does report an error.
+
+Email registration treats setting the display name and saving the password as best effort. The
+Firebase account already exists by then, so a failure or a declined save prompt is logged and
+registration still succeeds.
 
 ## Firestore Security Rules
 
