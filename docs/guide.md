@@ -240,12 +240,15 @@ models, and use `suspendRunCatching` for one-time operations. Bind the interface
 
 ### Connect a synced feature to the worker
 
-`Syncable` is a contract, not automatic discovery. `sync/worker/SyncWorker.kt` currently injects only
-`HomeRepository` and collects `homeRepository.sync()`. To add another synced repository after agreeing
-its sync behavior, inject it there and explicitly collect its sync Flow inside the worker's existing
-I/O/error-handling path. Define ordering and progress reporting across repositories; returning a Flow
-without collecting it performs no synchronization. Reuse the current `SyncManager` request path and
-worker delegation rather than creating a second scheduler incidentally.
+`Syncable` is a contract, not automatic discovery. `sync/worker/SyncWorker.kt` injects one `Syncable`
+and collects its `sync()` Flow. `bindSyncable` in `data/di/RepositoryModule.kt` chooses which
+repository that is, currently `HomeRepository`. To replace Home, point that binding at your own
+repository; the worker and its tests do not change.
+
+To sync more than one repository after agreeing the sync behavior, bind a `Syncable` that collects
+each repository's sync Flow. Define ordering and progress reporting across repositories there;
+returning a Flow without collecting it performs no synchronization. Reuse the current `SyncManager`
+request path and worker delegation rather than creating a second scheduler incidentally.
 
 Read [Two-way sync](data.md#two-way-sync) before adapting the algorithm. Home takes one pending
 snapshot, has no guaranteed drain after writes during a pass, and can overwrite concurrent edits.

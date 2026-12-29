@@ -35,9 +35,8 @@ import androidx.work.impl.utils.taskexecutor.SerialExecutor
 import androidx.work.impl.utils.taskexecutor.TaskExecutor
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.Futures
-import dev.atick.data.model.home.Jetpack
-import dev.atick.data.repository.home.HomeRepository
 import dev.atick.data.utils.SyncProgress
+import dev.atick.data.utils.Syncable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -57,7 +56,7 @@ import java.util.concurrent.Executor
 class SyncWorkerTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val repository = FakeHomeRepository()
+    private val syncable = FakeSyncable()
     private val foregroundRequests = mutableListOf<ForegroundInfo>()
 
     @Test
@@ -92,7 +91,7 @@ class SyncWorkerTest {
         val result = syncWorker(foregroundError = refusal).doWork()
 
         assertThat(result).isEqualTo(Result.success())
-        assertThat(repository.completedSyncs).isEqualTo(1)
+        assertThat(syncable.completedSyncs).isEqualTo(1)
     }
 
     // Built by hand because work-testing's TestListenableWorkerBuilder is not a dependency here.
@@ -128,10 +127,10 @@ class SyncWorkerTest {
                     ?: Futures.immediateVoidFuture()
             },
         )
-        return SyncWorker(context, parameters, Dispatchers.Unconfined, repository)
+        return SyncWorker(context, parameters, Dispatchers.Unconfined, syncable)
     }
 
-    private class FakeHomeRepository : HomeRepository {
+    private class FakeSyncable : Syncable {
         var completedSyncs = 0
             private set
 
@@ -140,12 +139,5 @@ class SyncWorkerTest {
             emit(SyncProgress(total = 2, current = 2))
             completedSyncs++
         }
-
-        override fun getJetpacks(): Flow<List<Jetpack>> = error("Not used by SyncWorker")
-        override fun getJetpack(id: String): Flow<Jetpack> = error("Not used by SyncWorker")
-        override suspend fun createOrUpdateJetpack(jetpack: Jetpack): kotlin.Result<Unit> =
-            error("Not used by SyncWorker")
-        override suspend fun markJetpackAsDeleted(jetpack: Jetpack): kotlin.Result<Unit> =
-            error("Not used by SyncWorker")
     }
 }

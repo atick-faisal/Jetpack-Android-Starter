@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `compileSdk` is now 37.1, which Compose 1.13.1 requires.
+- `SyncWorker` injects `Syncable` instead of `HomeRepository`. `RepositoryModule` binds which
+  repository it syncs, so replacing the example feature needs no change in `:sync`.
 
 ### Fixed
 

@@ -12,7 +12,7 @@ extensions. Observable data uses `Flow`; one-time operations return `Result<T>`.
 | `AuthRepository` / `AuthRepositoryImpl` | Saved-credential, email/password and Google authentication; successful auth updates local profile preferences |
 | `ProfileRepositoryImpl`, `SettingsRepositoryImpl` | Local-only repos — DataStore (+ Firebase Auth for sign-out), no Room, no sync |
 | `SyncManager`, `Syncable`, `SyncProgress` (`utils/SyncUtils.kt`) | Scheduler interface (`SyncManager`), repository contract (`Syncable`), and progress model; `:sync` implements the manager, `HomeRepositoryImpl` implements `Syncable` |
-| `RepositoryModule` | One `@Binds` per repository, `@Singleton` |
+| `RepositoryModule` | One `@Binds` per repository, `@Singleton`; `bindSyncable` selects the repository `:sync` collects |
 
 Interface excerpt; the inherited `sync()` contract is defined by `Syncable`.
 

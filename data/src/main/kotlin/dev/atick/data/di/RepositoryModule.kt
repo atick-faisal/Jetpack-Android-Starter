@@ -28,6 +28,7 @@ import dev.atick.data.repository.profile.ProfileRepository
 import dev.atick.data.repository.profile.ProfileRepositoryImpl
 import dev.atick.data.repository.settings.SettingsRepository
 import dev.atick.data.repository.settings.SettingsRepositoryImpl
+import dev.atick.data.utils.Syncable
 import javax.inject.Singleton
 
 /**
@@ -162,6 +163,20 @@ abstract class RepositoryModule {
     internal abstract fun bindHomeRepository(
         homeRepositoryImpl: HomeRepositoryImpl,
     ): HomeRepository
+
+    /**
+     * Selects the repository that the background sync worker collects.
+     *
+     * Point this at your own repository when replacing the example Home feature. It binds from the
+     * interface, without a scope, so the worker shares the existing [HomeRepository] singleton.
+     *
+     * @param homeRepository The repository to sync
+     * @return The bound [Syncable] interface
+     */
+    @Binds
+    internal abstract fun bindSyncable(
+        homeRepository: HomeRepository,
+    ): Syncable
 
     /**
      * Binds [ProfileRepositoryImpl] to the [ProfileRepository] interface.

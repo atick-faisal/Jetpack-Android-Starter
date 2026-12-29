@@ -33,8 +33,9 @@ val SyncConstraints
   system refuses it, sync continues without it. Google Play asks apps that target Android 14+ to
   declare their foreground service types in Play Console; see [foreground diagnostics](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/troubleshooting.md#sync).
 - The only configured work constraint is `NetworkType.CONNECTED`. There is no battery/storage/idle constraint.
-- The actual push-then-pull sync algorithm lives in `HomeRepositoryImpl.sync()` (`:data`), not here —
-  this module schedules work, collects progress and manages worker retries.
+- The actual push-then-pull sync algorithm lives in the repository bound to `Syncable` in `:data`
+  (currently `HomeRepositoryImpl`), not here — this module schedules work, collects progress and
+  manages worker retries. To sync your own repository, change `bindSyncable` in `RepositoryModule`.
 
 ## Related Documentation
 
