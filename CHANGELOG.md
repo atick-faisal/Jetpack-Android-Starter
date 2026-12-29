@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `firebase.json`, so `firebase deploy --only firestore:rules` deploys `firestore.rules`.
+- `FOREGROUND_SERVICE_DATA_SYNC` permission, required by the sync foreground service on Android 14+.
+
+### Changed
+
+- `compileSdk` is now 37.1, which Compose 1.13.1 requires.
+
+### Fixed
+
+- Sync foreground service used notification ID 0 and had no service type, which Android rejects.
+- Sync no longer abandons an attempt when Android refuses to start the foreground service from the
+  background.
 
 ## [2.0.0] - 2026-10-23
 

@@ -392,7 +392,9 @@ new rules also need a staged compatibility plan. Follow the
 ### Progress, retries, and errors
 
 `SyncWorker` collects the repository's cold progress Flow on `@IoDispatcher`, calls `setForeground`
-before collection, and updates notification counts after each emitted item. `SyncProgress` carries
+before collection, and updates notification counts after each emitted item. If the system refuses
+foreground execution, as Android 12+ can when the app is in the background, the worker logs it and
+continues syncing without the foreground service. `SyncProgress` carries
 `total`, `current`, and a message; totals restart between push and pull. An empty phase emits no
 item progress. The current notification uses the counts, not the progress message.
 

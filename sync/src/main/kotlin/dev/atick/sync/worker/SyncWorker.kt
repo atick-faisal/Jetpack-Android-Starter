@@ -31,6 +31,7 @@ import dagger.assisted.AssistedInject
 import dev.atick.core.di.IoDispatcher
 import dev.atick.data.repository.home.HomeRepository
 import dev.atick.sync.extensions.syncForegroundInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -42,6 +43,8 @@ import timber.log.Timber
  * The repository owns persistence and conflict behavior. Completion does not establish that
  * concurrent edits or every remote record were delivered. Exceptions request retry while
  * [runAttemptCount] is below [TOTAL_SYNC_ATTEMPTS]; the broad catch includes cancellation.
+ *
+ * Foreground execution is best effort: sync continues as ordinary work when the system refuses it.
  *
  * WorkManager supplies assisted parameters; Hilt supplies the dispatcher and repository.
  *
@@ -85,6 +88,25 @@ class SyncWorker @AssistedInject constructor(
     }
 
     /**
+     * Requests foreground execution, continuing without it when the system refuses.
+     *
+     * Android 12+ throws `ForegroundServiceStartNotAllowedException`, an [IllegalStateException],
+     * when the app is in the background. That must not stop pending edits from being uploaded.
+     *
+     * @param foregroundInfo The notification and service type to run with.
+     */
+    private suspend fun trySetForeground(foregroundInfo: ForegroundInfo) {
+        try {
+            setForeground(foregroundInfo)
+        } catch (e: CancellationException) {
+            // CancellationException is itself an IllegalStateException, so rethrow it first.
+            throw e
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Foreground execution refused, syncing in the background")
+        }
+    }
+
+    /**
      * Collects sync progress on `ioDispatcher` and updates foreground counts.
      *
      * Earlier acknowledgements and upserts remain committed if a later operation fails.
@@ -95,12 +117,12 @@ class SyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         return withContext(ioDispatcher) {
             try {
-                setForeground(getForegroundInfo())
+                trySetForeground(getForegroundInfo())
                 homeRepository.sync()
                     .flowOn(ioDispatcher)
                     .collect { progress ->
                         Timber.d("SyncWorker: Progress: $progress")
-                        setForeground(
+                        trySetForeground(
                             foregroundInfo = getForegroundInfo(
                                 total = progress.total,
                                 current = progress.current,

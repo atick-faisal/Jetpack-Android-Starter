@@ -28,9 +28,10 @@ val SyncConstraints
   Constraints/system scheduling can delay execution. `isSyncing` is true only for RUNNING work.
 - The worker catches `Exception`, including cancellation; it does not explicitly rethrow
   cancellation. See [progress, retries, and errors](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/data.md#progress-retries-and-errors).
-- Foreground configuration is incomplete: runtime `ForegroundInfo` has no service type, and the
-  reviewed merged manifests lack the data-sync service type/permission. A separately reviewed fix
-  and device verification are needed; see [foreground diagnostics](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/troubleshooting.md#sync).
+- Sync runs as a `dataSync` foreground service. The type is set in two places that must match: this
+  module's manifest and the runtime `ForegroundInfo`. Foreground execution is best effort: if the
+  system refuses it, sync continues without it. Google Play asks apps that target Android 14+ to
+  declare their foreground service types in Play Console; see [foreground diagnostics](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/troubleshooting.md#sync).
 - The only configured work constraint is `NetworkType.CONNECTED`. There is no battery/storage/idle constraint.
 - The actual push-then-pull sync algorithm lives in `HomeRepositoryImpl.sync()` (`:data`), not here —
   this module schedules work, collects progress and manages worker retries.

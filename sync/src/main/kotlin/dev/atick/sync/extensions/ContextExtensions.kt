@@ -16,31 +16,39 @@
 
 package dev.atick.sync.extensions
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import androidx.work.ForegroundInfo
 import dev.atick.core.extensions.createNotificationChannel
 import dev.atick.core.extensions.createProgressNotification
 import dev.atick.sync.R
 
-private const val SYNC_NOTIFICATION_ID = 0
+// Service.startForeground does not accept 0 as a notification ID.
+private const val SYNC_NOTIFICATION_ID = 1
 private const val SYNC_NOTIFICATION_CHANNEL_ID = "SyncNotificationChannel"
 private const val MAIN_DEFAULT_INTENT_REQUEST_CODE = 0
 
 /**
- * Foreground information for sync on lower API levels when sync workers are being
- * run with a foreground service
+ * Foreground information for running sync as a `dataSync` foreground service.
+ *
+ * The type must match the one declared for WorkManager's `SystemForegroundService` in this
+ * module's manifest; Android 14+ rejects a foreground service without a declared type.
  *
  * @param total The total number of items.
  * @param current The current number of items.
  * @return The foreground information for the sync work.
  */
+// The constant is inlined at compile time, and WorkManager ignores the type below API 29.
+@SuppressLint("InlinedApi")
 fun Context.syncForegroundInfo(total: Int, current: Int) = ForegroundInfo(
     SYNC_NOTIFICATION_ID,
     syncWorkNotification(total, current),
+    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
 )
 
 /**
