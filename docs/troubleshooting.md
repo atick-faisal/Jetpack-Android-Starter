@@ -323,12 +323,12 @@ Inspector or an authorized debug database inspection/export workflow when databa
 <details markdown="1">
 <summary>Sync fails repeatedly, exhausts retries, or succeeds without delivering every edit</summary>
 
-**Check:** Read the first `SyncWorker` exception, including foreground setup before repository
-collection. Exceptions at attempt counts 0, 1 and 2 request retry; count 3 fails: four attempts total.
+**Check:** Read the first `SyncWorker` exception. A refused foreground start is logged as a warning
+and does not fail the attempt. Exceptions at attempt counts 0, 1 and 2 request retry; count 3 fails: four attempts total.
 Default exponential delays start at 30 seconds and scheduling can take longer. A swallowed exception
 can produce apparent success, not explain retry exhaustion.
 
-**Fix and verify:** Correct authentication, rules, reachability or foreground setup according to the
+**Fix and verify:** Correct authentication, rules or reachability according to the
 actual failure, then request another sync through an existing trigger. Inspect worker completion
 and local/remote content. Success does not establish complete server delivery: concurrent edits,
 partial pulls and cached reads have [recorded limitations](data.md#delivery-and-conflict-limitations).
@@ -344,16 +344,19 @@ notification permission on API 33+, and the app declares it; inspect the user's 
 `SyncNotificationChannel` settings. Denial can hide drawer notifications without prohibiting foreground
 service launch; see [Android notification permission](https://developer.android.com/develop/ui/compose/notifications/notification-permission).
 
-The worker calls `setForeground` and creates a two-argument `ForegroundInfo` without a service type.
-Inspect the selected variant's merged manifest for WorkManager's `SystemForegroundService`, its type
-and permissions. The authored manifests do not supply a `dataSync` override. For apps targeting 34+,
-foreground worker execution requires matching type configuration; permission alone does not supply it.
+The worker requests the `dataSync` foreground service type. The `:sync` manifest declares the same
+type on WorkManager's `SystemForegroundService`, plus the `FOREGROUND_SERVICE_DATA_SYNC` permission.
+If you changed either one, inspect the selected variant's merged manifest: apps targeting 34+ need the
+declared and runtime types to match. When the system refuses the foreground start, for example because
+the app is in the background, Logcat shows `Foreground execution refused` and sync continues without
+a notification.
 
 **Fix and verify:** For visibility, use the [permission flow](components.md#permission-helpers) and
 system notification settings. For a foreground exception, follow [WorkManager service-type setup](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running#add-a-foreground-service-type-to-a-long-running-worker):
 align the merged service declaration, type-specific permissions and runtime `ForegroundInfo` type.
-This requires a separately reviewed runtime/configuration change. Test foreground execution and drawer
-visibility separately on affected API levels; this documentation repair does not establish either.
+Test foreground execution and drawer visibility separately on affected API levels; the unit tests
+cover the configuration, not a real service start. Before release, declare the `dataSync` type in
+Play Console; see [foreground service types](https://developer.android.com/about/versions/14/changes/fgs-types-required).
 </details>
 
 <details markdown="1">
