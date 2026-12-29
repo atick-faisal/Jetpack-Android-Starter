@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sync foreground service used notification ID 0 and had no service type, which Android rejects.
 - Sync no longer abandons an attempt when Android refuses to start the foreground service from the
   background.
+- Email registration no longer fails after the account is created when the user declines to save the
+  password.
+- "Sign In with Google" offers every Google account on the device, not only previously authorized ones.
+- Dismissing the credential picker, or having no saved credentials, no longer shows an error.
+  `AuthDataSource`'s credential-picker methods now return null in those cases.
 
 ## [2.0.0] - 2026-10-23
 

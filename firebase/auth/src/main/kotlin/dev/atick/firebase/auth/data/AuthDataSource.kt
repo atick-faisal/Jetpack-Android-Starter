@@ -42,9 +42,11 @@ import dev.atick.firebase.auth.model.AuthUser
  * - `FirebaseAuthUserCollisionException` - Email already in use
  * - `FirebaseAuthInvalidUserException` - User account doesn't exist
  * - `FirebaseNetworkException` - Network connectivity issues
- * - `CancellationException` - User cancelled the authentication flow
  *
  * Wrap calls in `suspendRunCatching` for proper error handling.
+ *
+ * Dismissing the credential picker is not an error: [signInWithSavedCredentials],
+ * [signInWithGoogle] and [registerWithGoogle] return null for it.
  *
  * ## Example Usage
  * ```kotlin
@@ -55,7 +57,7 @@ import dev.atick.firebase.auth.model.AuthUser
  *     fun isSignedIn(): Boolean = authDataSource.getCurrentUser() != null
  *
  *     // Sign in with saved credentials (auto-login)
- *     suspend fun autoSignIn(activity: Activity): Result<AuthUser> =
+ *     suspend fun autoSignIn(activity: Activity): Result<AuthUser?> =
  *         suspendRunCatching {
  *             authDataSource.signInWithSavedCredentials(activity)
  *         }
@@ -67,7 +69,7 @@ import dev.atick.firebase.auth.model.AuthUser
  *         }
  *
  *     // Google Sign-In
- *     suspend fun signInWithGoogle(activity: Activity): Result<AuthUser> =
+ *     suspend fun signInWithGoogle(activity: Activity): Result<AuthUser?> =
  *         suspendRunCatching {
  *             authDataSource.signInWithGoogle(activity)
  *         }
@@ -129,11 +131,9 @@ interface AuthDataSource {
      * ## Requirements
      * - Requires an Activity context for showing the credential picker UI
      * - Credentials must have been previously saved via Credential Manager
-     * - User must have at least one saved credential
+     * - Returns null if there are no saved credentials
      *
      * ## Exceptions
-     * - Throws `CancellationException` if user cancels the credential picker
-     * - Throws `NoCredentialException` if no saved credentials are found
      * - Throws `FirebaseAuthException` if authentication with saved credentials fails
      *
      * ## Example
@@ -147,11 +147,10 @@ interface AuthDataSource {
      * ```
      *
      * @param activity The activity instance required for showing the credential picker UI
-     * @return The authenticated [AuthUser] upon successful sign-in
-     * @throws kotlinx.coroutines.CancellationException if the user cancels the operation
+     * @return The authenticated [AuthUser], or null if nothing is saved or the user dismissed the picker
      * @throws Exception for authentication failures
      */
-    suspend fun signInWithSavedCredentials(activity: Activity): AuthUser
+    suspend fun signInWithSavedCredentials(activity: Activity): AuthUser?
 
     /**
      * Signs in a user with email and password using Firebase Authentication.
@@ -190,7 +189,7 @@ interface AuthDataSource {
      * Registers a new user with email and password, then saves credentials to Credential Manager.
      *
      * This method creates a new user account in Firebase Authentication using the provided
-     * email and password, sets the user's display name, and automatically saves the credentials
+     * email and password, sets the user's display name, and offers to save the credentials
      * to Android's Credential Manager for future one-tap sign-in.
      *
      * ## Process
@@ -198,6 +197,9 @@ interface AuthDataSource {
      * 2. Updates the user profile with the provided display name
      * 3. Saves credentials to Android Credential Manager
      * 4. Returns the authenticated user
+     *
+     * Steps 2 and 3 are best effort. The account already exists by then, so their failures,
+     * including the user declining to save the password, are logged and not thrown.
      *
      * ## Requirements
      * - Email must be a valid, unused email address
@@ -242,7 +244,7 @@ interface AuthDataSource {
      * their Google account. The Google ID token is then used to authenticate with Firebase.
      *
      * ## Process
-     * 1. Shows Google account picker UI
+     * 1. Shows Google account picker UI with every Google account on the device
      * 2. User selects a Google account
      * 3. Retrieves Google ID token
      * 4. Authenticates with Firebase using the Google credential
@@ -256,7 +258,7 @@ interface AuthDataSource {
      * - Network connectivity is required
      *
      * ## Exceptions
-     * - `CancellationException` - User cancelled the Google Sign-In flow
+     * - `NoCredentialException` - No Google account is available on the device
      * - `ApiException` - Google Sign-In API errors (invalid configuration, etc.)
      * - `FirebaseAuthException` - Firebase authentication with Google credential failed
      * - `FirebaseNetworkException` - Network connectivity issues
@@ -272,11 +274,10 @@ interface AuthDataSource {
      * ```
      *
      * @param activity The activity instance required for showing the Google Sign-In UI
-     * @return The authenticated [AuthUser] upon successful sign-in
-     * @throws kotlinx.coroutines.CancellationException if user cancels the operation
+     * @return The authenticated [AuthUser], or null if the user dismissed the picker
      * @throws Exception for Google Sign-In or Firebase authentication failures
      */
-    suspend fun signInWithGoogle(activity: Activity): AuthUser
+    suspend fun signInWithGoogle(activity: Activity): AuthUser?
 
     /**
      * Registers a new user with their Google account using Google Sign-In.
@@ -309,12 +310,11 @@ interface AuthDataSource {
      * ```
      *
      * @param activity The activity instance required for showing the Google Sign-In UI
-     * @return The authenticated [AuthUser] upon successful registration/sign-in
-     * @throws kotlinx.coroutines.CancellationException if user cancels the operation
+     * @return The authenticated [AuthUser], or null if the user dismissed the picker
      * @throws Exception for Google Sign-In or Firebase authentication failures
      * @see signInWithGoogle
      */
-    suspend fun registerWithGoogle(activity: Activity): AuthUser
+    suspend fun registerWithGoogle(activity: Activity): AuthUser?
 
     /**
      * Signs out the currently authenticated user from Firebase and clears local session.
