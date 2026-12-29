@@ -29,7 +29,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.atick.core.di.IoDispatcher
-import dev.atick.data.repository.home.HomeRepository
+import dev.atick.data.utils.Syncable
 import dev.atick.sync.extensions.syncForegroundInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -51,14 +51,14 @@ import timber.log.Timber
  * @param context Application context provided by WorkManager.
  * @param workerParameters Runtime parameters provided by WorkManager.
  * @param ioDispatcher Dispatcher for sync work.
- * @param homeRepository Repository implementing the sync algorithm.
+ * @param syncable Repository implementing the sync algorithm, bound in `:data`.
  */
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted workerParameters: WorkerParameters,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    private val homeRepository: HomeRepository,
+    private val syncable: Syncable,
 ) : CoroutineWorker(context, workerParameters) {
 
     /**
@@ -118,7 +118,7 @@ class SyncWorker @AssistedInject constructor(
         return withContext(ioDispatcher) {
             try {
                 trySetForeground(getForegroundInfo())
-                homeRepository.sync()
+                syncable.sync()
                     .flowOn(ioDispatcher)
                     .collect { progress ->
                         Timber.d("SyncWorker: Progress: $progress")
