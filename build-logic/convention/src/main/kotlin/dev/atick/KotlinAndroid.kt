@@ -40,6 +40,7 @@ internal fun Project.configureKotlinAndroid(
     // the block form only exists on the concrete Application/Library extensions.
     commonExtension.apply {
         compileSdk = libs.intVersion("compileSdk")
+        compileSdkMinor = libs.intVersion("compileSdkMinor")
         defaultConfig.minSdk = libs.intVersion("minSdk")
 
         val javaVersion = JavaVersion.valueOf("VERSION_${libs.version("java")}")

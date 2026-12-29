@@ -87,6 +87,7 @@ truth = "1.4.5"
 # ... SDK-CONFIG ...
 minSdk = "24"
 compileSdk = "37"
+compileSdkMinor = "1"
 targetSdk = "36"
 
 

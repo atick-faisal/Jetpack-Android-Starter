@@ -10,7 +10,7 @@ configure Firebase and release signing.
   before choosing an IDE; this project pins AGP 9.3.1.
 - JDK 21 for both Android Studio's Gradle JDK and command-line builds (`JAVA_HOME`). Check the
   command-line runtime with `./gradlew --version` after cloning.
-- Android SDK Platform 37 (the project's `compileSdk`) and Android SDK Platform-Tools, installed
+- Android SDK Platform 37.1 (the project's `compileSdk`) and Android SDK Platform-Tools, installed
   through Android Studio's SDK Manager. Accept the SDK licenses when prompted.
 - An Android device or emulator running API 24 (Android 7.0) or higher. Use an emulator image with
   Google Play services when testing Google Sign-In.
