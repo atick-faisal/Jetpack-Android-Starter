@@ -126,7 +126,7 @@ class NavigatorTest {
         navigator.navigate(Item("1"))
 
         assertThat(navigator.state.currentKey).isEqualTo(Item("1"))
-        // Moved rather than duplicated: one back press returns to Home, not to Detail.
+        // Moved rather than duplicated: Detail is now directly below it.
         navigator.goBack()
         assertThat(navigator.state.currentKey).isEqualTo(Detail)
     }
@@ -194,13 +194,45 @@ class NavigatorTest {
     fun `going back from the start destination is a no-op rather than emptying the stack`() {
         val navigator = navigator()
 
-        // A screen can wire a back button straight to goBack, so a repeat tap arriving during
-        // an exit transition must not crash or leave the stack empty. Exiting the app is the
-        // system back handler's job, gated by canGoBack.
+        // A repeat call must not crash or leave the stack empty. Exiting the app is the system
+        // back handler's job, gated by canGoBack.
         repeat(3) { navigator.goBack() }
 
         assertThat(navigator.state.currentKey).isEqualTo(Home)
         assertThat(navigator.state.topLevelStack).containsExactly(Home)
         assertThat(navigator.state.subStacks.getValue(Home)).containsExactly(Home)
+    }
+
+    @Test
+    fun `a screen that is still current can close itself`() {
+        val navigator = navigator()
+        navigator.navigate(Item("1"))
+
+        navigator.goBack(from = Item("1"))
+
+        assertThat(navigator.state.currentKey).isEqualTo(Home)
+    }
+
+    @Test
+    fun `a screen closing itself after a tab switch leaves the new tab alone`() {
+        val navigator = navigator()
+        navigator.navigate(Item("1"))
+        navigator.navigate(Profile)
+
+        // Item is still animating out when its save finishes and asks to go back.
+        navigator.goBack(from = Item("1"))
+
+        assertThat(navigator.state.currentKey).isEqualTo(Profile)
+    }
+
+    @Test
+    fun `a double tap on back closes one screen and stays in the tab`() {
+        val navigator = navigator()
+        navigator.navigate(Profile)
+        navigator.navigate(Detail)
+
+        repeat(2) { navigator.goBack(from = Detail) }
+
+        assertThat(navigator.state.currentKey).isEqualTo(Profile)
     }
 }

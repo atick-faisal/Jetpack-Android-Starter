@@ -41,11 +41,12 @@ class Navigator(val state: NavigationState) {
      * - anything else: pushes onto the current top-level destination's stack
      *
      * A non-top-level [key] must belong to exactly one top-level destination. Pushing the same
-     * key from two different tabs puts it in [NavigationState.backStack] twice, and Navigation 3
-     * identifies an entry by `NavEntry.contentKey`, which defaults to `key.toString()`. Duplicate
-     * content keys share decorator state and can fail when rendered together. Distinct arguments
-     * on a data-class key produce distinct content keys; sharing a key type alone is not a collision.
-     * For independent instances across tabs, use distinct stable keys and verify restoration. See
+     * key from two different tabs puts it in [NavigationState.toEntries] twice, and Navigation 3
+     * identifies an entry by `NavEntry.contentKey`, which defaults to the key's text plus its class.
+     * `NavDisplay` tracks what it renders by content key, so duplicates can fail when rendered
+     * together. Distinct arguments on a data-class key produce distinct content keys; sharing a key
+     * type alone is not a collision. For independent instances across tabs, use distinct stable
+     * keys and verify restoration. See
      * [entry identity](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/navigation.md#entry-identity-and-duplicate-destinations).
      */
     fun navigate(key: NavKey) {
@@ -63,9 +64,11 @@ class Navigator(val state: NavigationState) {
      * top-level destination rather than popping within the current one.
      *
      * Calling this from [NavigationState.startKey] does nothing: there is nowhere left to go, and
-     * only the system back handler can finish the activity. Screens can therefore wire a back
-     * button straight to this method — a second tap arriving during an exit transition is
-     * harmless. Use [canGoBack] to decide whether to *handle* back at all.
+     * only the system back handler can finish the activity. Use [canGoBack] to decide whether to
+     * *handle* back at all.
+     *
+     * This is for the system back handlers, which always mean "whatever is on screen". A screen
+     * closing itself should name itself with the overload that takes a key.
      */
     fun goBack() {
         when (state.currentKey) {
@@ -73,6 +76,19 @@ class Navigator(val state: NavigationState) {
             state.currentTopLevelKey -> state.topLevelStack.removeLastOrNull()
             else -> state.currentSubStack.removeLastOrNull()
         }
+    }
+
+    /**
+     * Goes back one step, but only if [from] is still the current destination.
+     *
+     * A screen stays composed while it animates out, so it can ask to go back after the user has
+     * already left it: a second tap on its back button, or a save that finishes just after a tab
+     * switch. Without [from], that late call would close whichever screen is now in front.
+     *
+     * @param from The key of the screen asking to be closed.
+     */
+    fun goBack(from: NavKey) {
+        if (state.currentKey == from) goBack()
     }
 
     /**

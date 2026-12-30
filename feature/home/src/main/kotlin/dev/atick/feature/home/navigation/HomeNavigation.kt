@@ -77,7 +77,7 @@ fun EntryProviderScope<NavKey>.homeEntries(
     ) { key ->
         ItemScreen(
             itemId = key.itemId,
-            onBackClick = navigator::goBack,
+            onBackClick = { navigator.goBack(from = key) },
             onShowSnackbar = onShowSnackbar,
         )
     }
