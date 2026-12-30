@@ -17,6 +17,9 @@
 package dev.atick.core.utils
 
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.Continuation
@@ -138,7 +141,9 @@ suspend inline fun <T> suspendCoroutineWithTimeout(
  *
  * ## Exception Handling
  * - **Success**: Returns `Result.success(value)`
- * - **CancellationException**: Re-thrown to preserve coroutine cancellation
+ * - **Timeout inside the block**: Returns `Result.failure(TimeoutCancellationException)`
+ * - **CancellationException**: Re-thrown to preserve coroutine cancellation, including a timeout
+ *   set by the caller
  * - **Other exceptions**: Returns `Result.failure(exception)`
  *
  * ## Best Practices
@@ -157,6 +162,10 @@ suspend inline fun <T> suspendCoroutineWithTimeout(
 suspend inline fun <T> suspendRunCatching(crossinline block: suspend () -> T): Result<T> {
     return try {
         Result.success(block())
+    } catch (timeoutException: TimeoutCancellationException) {
+        // Still active means the timeout was set inside the block, so it is an ordinary failure.
+        currentCoroutineContext().ensureActive()
+        Result.failure(timeoutException)
     } catch (cancellationException: CancellationException) {
         throw cancellationException
     } catch (exception: Exception) {

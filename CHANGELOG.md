@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dismissing the credential picker, or having no saved credentials, no longer shows an error.
   `AuthDataSource`'s credential-picker methods now return null in those cases.
 - Item dates follow the app language instead of always using uppercase English.
+- `suspendRunCatching` returns a timeout inside its block as a failure. It used to be treated as
+  cancellation, which left the screen loading.
+- An uncaught exception in the `@ApplicationScope` scope is logged instead of crashing the app.
 
 ## [2.0.0] - 2026-10-23
 

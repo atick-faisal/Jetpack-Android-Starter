@@ -21,6 +21,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
@@ -71,6 +72,31 @@ class CoroutineUtilsTest {
         job.cancel()
 
         assertFailsWith<CancellationException> { job.await() }
+    }
+
+    @Test
+    fun `wraps a timeout inside the block as failure`() = runTest {
+        val result = suspendRunCatching {
+            suspendCoroutineWithTimeout<String>(1.seconds) {
+                // Deliberately never resumed.
+            }
+        }
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(TimeoutCancellationException::class.java)
+    }
+
+    @Test
+    fun `propagates a timeout set by the caller`() = runTest {
+        var returned = false
+
+        assertFailsWith<TimeoutCancellationException> {
+            withTimeout(1.seconds) {
+                suspendRunCatching { delay(10.seconds) }
+                returned = true
+            }
+        }
+
+        assertThat(returned).isFalse()
     }
 
     @Test
