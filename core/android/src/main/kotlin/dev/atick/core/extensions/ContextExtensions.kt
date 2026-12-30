@@ -26,7 +26,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -171,19 +170,17 @@ fun Context.createNotificationChannel(
     @StringRes channelDescription: Int,
     @Options importance: Int,
 ) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val channel = NotificationChannel(
-            channelId,
-            getString(channelName),
-            importance,
-        ).apply {
-            description = getString(channelDescription)
-        }
-        val notificationManager: NotificationManager? =
-            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-
-        notificationManager?.createNotificationChannel(channel)
+    val channel = NotificationChannel(
+        channelId,
+        getString(channelName),
+        importance,
+    ).apply {
+        description = getString(channelDescription)
     }
+    val notificationManager: NotificationManager? =
+        getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+
+    notificationManager?.createNotificationChannel(channel)
 }
 
 /**

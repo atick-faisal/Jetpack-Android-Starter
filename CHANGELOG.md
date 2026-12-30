@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `minSdk` is now 26 (Android 8.0). Date formatting already crashed on Android 7.0 and 7.1, because
+  it needs `java.time`.
 - `compileSdk` is now 37.1, which Compose 1.13.1 requires.
 - `SyncWorker` injects `Syncable` instead of `HomeRepository`. `RepositoryModule` binds which
   repository it syncs, so replacing the example feature needs no change in `:sync`.
