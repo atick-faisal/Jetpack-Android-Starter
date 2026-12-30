@@ -306,11 +306,17 @@ fun Context.cancelNotification(notificationId: Int) {
 /**
  * Retrieves a temporary file URI for the specified app ID.
  *
+ * The template does not declare a `FileProvider`. Add one to the app manifest first, with the
+ * authority `${applicationId}.fileprovider` and a `<cache-path>` covering the cache directory. The
+ * KDoc of `TakePictureActivityContract` in `core:ui` has the full snippet.
+ *
  * @param appId The ID of the app.
  * @return The URI of the temporary file.
- * @throws IllegalAccessException if unable to create or retrieve the temporary file.
+ * @throws IOException If the temporary file cannot be created.
+ * @throws IllegalArgumentException If the `FileProvider` is missing or does not cover the cache
+ *   directory.
  */
-@Throws(IllegalAccessException::class)
+@Throws(IOException::class, IllegalArgumentException::class)
 fun Context.getTmpFileUri(appId: String): Uri {
     val tmpFile = File.createTempFile(
         "tmp_image_file",
@@ -323,16 +329,18 @@ fun Context.getTmpFileUri(appId: String): Uri {
 
     return FileProvider.getUriForFile(
         applicationContext,
-        "$appId.provider",
+        "$appId.fileprovider",
         tmpFile,
     )
 }
 
 /**
- * Retrieves a File object from the given content URI.
+ * Copies the content URI into a new file in the cache directory.
+ *
+ * Every call creates a separate file. Delete it when you no longer need it.
  *
  * @param contentUri The content URI of the file.
- * @return The File object representing the content URI.
+ * @return The new file holding a copy of the content.
  * @throws FileNotFoundException If the content URI cannot be opened or file cannot be created.
  * @throws IOException If there is an error during file operations.
  * @throws SecurityException If there are insufficient permissions to access the content.
@@ -340,18 +348,19 @@ fun Context.getTmpFileUri(appId: String): Uri {
 @Throws(FileNotFoundException::class, IOException::class, SecurityException::class)
 fun Context.getFileFromContentUri(contentUri: Uri): File {
     val fileExtension = getFileExtension(this, contentUri)
-    val fileName = "temp_file" + if (fileExtension != null) ".$fileExtension" else ""
-    val tempFile = File(cacheDir, fileName)
+    val suffix = if (fileExtension != null) ".$fileExtension" else ""
+    val tempFile = File.createTempFile("temp_file", suffix, cacheDir)
 
-    if (!tempFile.createNewFile()) {
-        throw IOException("Failed to create temporary file: $fileName")
-    }
-
-    FileOutputStream(tempFile).use { outputStream ->
-        contentResolver.openInputStream(contentUri)?.use { inputStream ->
-            copy(inputStream, outputStream)
-            outputStream.flush()
-        } ?: throw FileNotFoundException("Failed to open input stream for URI: $contentUri")
+    try {
+        FileOutputStream(tempFile).use { outputStream ->
+            contentResolver.openInputStream(contentUri)?.use { inputStream ->
+                copy(inputStream, outputStream)
+                outputStream.flush()
+            } ?: throw FileNotFoundException("Failed to open input stream for URI: $contentUri")
+        }
+    } catch (exception: Exception) {
+        tempFile.delete()
+        throw exception
     }
 
     return tempFile
