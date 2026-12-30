@@ -46,16 +46,15 @@ fun rememberNavigationState(
 ): NavigationState {
     val topLevelStack = rememberNavBackStack(startKey)
 
-    // key() is what gives each sub stack its own saved state slot. Without it every iteration
-    // shares the composition's compound key hash, so all the stacks register under one key and
-    // are restored by position rather than by which destination they belong to.
+    // key() ties each sub stack's saved state slot to its destination. Without it the slot depends
+    // on the position in this loop, so a changed tab order restores one tab with another's history.
     val subStacks = topLevelKeys.associateWith { topLevelKey ->
         key(topLevelKey) { rememberNavBackStack(topLevelKey) }
     }
 
     return remember(startKey, topLevelKeys) {
-        // The restored history can name a tab that an app update or a feature flag has since
-        // removed. That tab has no sub stack, so showing it would crash.
+        // The restored history can name a destination that is no longer top level, for example
+        // behind a feature flag. It has no sub stack, so showing it would crash.
         topLevelStack.retainAll(topLevelKeys)
         if (startKey !in topLevelStack) topLevelStack.add(0, startKey)
 
@@ -118,8 +117,8 @@ fun NavigationState.toEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ): List<NavEntry<NavKey>> {
     val entriesByTopLevelKey = subStacks.mapValues { (topLevelKey, subStack) ->
-        // key() for the same reason as in rememberNavigationState: each stack's decorators need
-        // their own saved state slot and ViewModel store.
+        // key() for the same reason as in rememberNavigationState: each stack's saved state and
+        // ViewModel stores must follow its destination, not its position in this loop.
         key(topLevelKey) {
             rememberDecoratedNavEntries(
                 backStack = subStack,

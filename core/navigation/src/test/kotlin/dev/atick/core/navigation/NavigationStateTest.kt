@@ -54,8 +54,8 @@ class NavigationStateTest {
     fun `each top level destination restores its own back stack`() {
         // The iteration order of topLevelKeys is not part of rememberNavigationState's contract,
         // so the stacks have to be restored by which destination they belong to. Reordering the
-        // set across the restore is what tells the two apart: sharing one saved state slot for
-        // every sub stack still looks correct while the order happens to hold.
+        // set across the restore is what tells the two apart: restoring by position still looks
+        // correct while the order happens to hold.
         var topLevelKeys: Set<NavKey> = linkedSetOf(RestoreHome, RestoreProfile)
 
         val restorationTester = StateRestorationTester(composeTestRule)
