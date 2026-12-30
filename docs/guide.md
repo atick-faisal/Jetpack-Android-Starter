@@ -400,7 +400,11 @@ fun EntryProviderScope<NavKey>.homeEntries(
         HomeScreen(onJetpackClick = navigator::navigateToItem, onShowSnackbar = onShowSnackbar)
     }
     entry<ItemNavKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-        ItemScreen(itemId = key.itemId, onBackClick = navigator::goBack, onShowSnackbar = onShowSnackbar)
+        ItemScreen(
+            itemId = key.itemId,
+            onBackClick = { navigator.goBack(from = key) },
+            onShowSnackbar = onShowSnackbar,
+        )
     }
 }
 ```

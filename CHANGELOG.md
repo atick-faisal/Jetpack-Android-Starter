@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `NavigationState.toEntries()` replaces `NavigationState.backStack` and
+  `rememberDefaultEntryDecorators()`. Pass its result to `NavDisplay(entries = ...)`.
 - `minSdk` is now 26 (Android 8.0). Date formatting already crashed on Android 7.0 and 7.1, because
   it needs `java.time`.
 - `format(isCurrency = true)` always formats US dollars, instead of putting the device locale's
@@ -25,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Returning to the start tab no longer resets the ViewModels and saved UI state of the other tabs.
+- A screen that is already leaving can no longer close the one in front of it. Screens now call
+  `Navigator.goBack(from)` with their own key.
+- Restoring a saved tab history that names a removed tab no longer crashes.
 - Sync foreground service used notification ID 0 and had no service type, which Android rejects.
 - Sync no longer abandons an attempt when Android refuses to start the foreground service from the
   background.
