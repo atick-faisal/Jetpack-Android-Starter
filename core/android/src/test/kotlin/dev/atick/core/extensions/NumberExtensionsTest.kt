@@ -61,9 +61,22 @@ class NumberExtensionsTest {
     }
 
     @Test
-    fun `format as currency always keeps two decimals and appends the symbol`() {
-        assertThat(1234.5.format(isCurrency = true)).isEqualTo("1,234.50$")
-        assertThat(10.format(isCurrency = true)).isEqualTo("10.00$")
+    fun `format as currency always keeps two decimals`() {
+        assertThat(1234.5.format(isCurrency = true)).isEqualTo("$1,234.50")
+        assertThat(10.format(isCurrency = true)).isEqualTo("$10.00")
+    }
+
+    @Test
+    fun `format as currency stays in dollars when the locale changes`() {
+        // Japan's own currency has no decimals, so it also checks that cents are kept.
+        listOf(Locale.GERMANY, Locale.JAPAN, Locale.forLanguageTag("ar-QA")).forEach { locale ->
+            Locale.setDefault(locale)
+
+            assertThat(100.0.format(isCurrency = true)).contains("$")
+        }
+
+        Locale.setDefault(Locale.JAPAN)
+        assertThat(100.5.format(isCurrency = true)).contains("100.50")
     }
 
     @Test
@@ -80,7 +93,7 @@ class NumberExtensionsTest {
 
     @Test
     fun `asFormattedDateTime renders the epoch in twelve hour form`() {
-        assertThat(0L.asFormattedDateTime()).isEqualTo("JANUARY 1, 1970 at 12:00 AM")
+        assertThat(0L.asFormattedDateTime()).matches(usDateTime("12:00", "AM"))
     }
 
     @Test
@@ -88,13 +101,24 @@ class NumberExtensionsTest {
         // 1970-01-01T13:05:00Z
         val afternoon = (13 * 60 + 5) * 60 * 1000L
 
-        assertThat(afternoon.asFormattedDateTime()).isEqualTo("JANUARY 1, 1970 at 1:05 PM")
+        assertThat(afternoon.asFormattedDateTime()).matches(usDateTime("1:05", "PM"))
     }
 
     @Test
     fun `asFormattedDateTime renders noon as twelve PM not zero`() {
         val noon = 12 * 60 * 60 * 1000L
 
-        assertThat(noon.asFormattedDateTime()).isEqualTo("JANUARY 1, 1970 at 12:00 PM")
+        assertThat(noon.asFormattedDateTime()).matches(usDateTime("12:00", "PM"))
     }
+
+    @Test
+    fun `asFormattedDateTime follows the default locale`() {
+        Locale.setDefault(Locale.GERMANY)
+
+        assertThat(0L.asFormattedDateTime()).contains("1. Januar 1970")
+    }
+
+    // The separators ("at" or a comma, plain or narrow space) depend on the runtime's locale data.
+    private fun usDateTime(time: String, amPm: String) =
+        """January 1, 1970\D+$time\h$amPm"""
 }

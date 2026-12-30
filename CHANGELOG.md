@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `minSdk` is now 26 (Android 8.0). Date formatting already crashed on Android 7.0 and 7.1, because
   it needs `java.time`.
+- `format(isCurrency = true)` always formats US dollars, instead of putting the device locale's
+  currency symbol on an unconverted amount.
 - `compileSdk` is now 37.1, which Compose 1.13.1 requires.
 - `SyncWorker` injects `Syncable` instead of `HomeRepository`. `RepositoryModule` binds which
   repository it syncs, so replacing the example feature needs no change in `:sync`.
@@ -30,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Sign In with Google" offers every Google account on the device, not only previously authorized ones.
 - Dismissing the credential picker, or having no saved credentials, no longer shows an error.
   `AuthDataSource`'s credential-picker methods now return null in those cases.
+- Item dates follow the app language instead of always using uppercase English.
 
 ## [2.0.0] - 2026-10-23
 
