@@ -23,8 +23,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
-import androidx.navigation3.runtime.NavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 
@@ -53,6 +54,11 @@ fun rememberNavigationState(
     }
 
     return remember(startKey, topLevelKeys) {
+        // The restored history can name a tab that an app update or a feature flag has since
+        // removed. That tab has no sub stack, so showing it would crash.
+        topLevelStack.retainAll(topLevelKeys)
+        if (startKey !in topLevelStack) topLevelStack.add(0, startKey)
+
         NavigationState(
             startKey = startKey,
             topLevelStack = topLevelStack,
@@ -90,28 +96,40 @@ class NavigationState(
 }
 
 /**
- * The flattened back stack `NavDisplay` renders: every visited top-level destination's stack,
- * in the order those destinations were visited.
+ * The entries `NavDisplay` renders: every visited top-level destination's stack, in the order
+ * those destinations were visited.
  *
  * Keeping the start destination's stack first is what makes back from another tab return to
  * home rather than exiting the app.
  *
+ * Each stack is decorated on its own, including the ones that are not on screen. The decorators
+ * clear a destination's ViewModel and `rememberSaveable` state once it leaves the stack they were
+ * given, so decorating only the flattened list would reset every other tab on each return to the
+ * start destination. This way state lives until its destination is popped from its own stack, or
+ * the whole graph leaves the composition.
+ *
  * Every key in the result must be unique — see [Navigator.navigate] for why, and for the
  * constraint that keeps it that way.
- */
-val NavigationState.backStack: List<NavKey>
-    get() = topLevelStack.flatMap { subStacks[it].orEmpty() }
-
-/**
- * The decorators every destination is wrapped in.
  *
- * [rememberSaveableStateHolderNavEntryDecorator] preserves `rememberSaveable` state per
- * destination, and [rememberViewModelStoreNavEntryDecorator] gives each one its own
- * [androidx.lifecycle.ViewModelStore]. Together they are what makes a ViewModel scoped to a
- * destination survive a tab switch and get cleared when that destination is popped.
+ * @param entryProvider Maps each key to its screen, usually built with `entryProvider { }`.
  */
 @Composable
-fun rememberDefaultEntryDecorators(): List<NavEntryDecorator<NavKey>> = listOf(
-    rememberSaveableStateHolderNavEntryDecorator(),
-    rememberViewModelStoreNavEntryDecorator(),
-)
+fun NavigationState.toEntries(
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+): List<NavEntry<NavKey>> {
+    val entriesByTopLevelKey = subStacks.mapValues { (topLevelKey, subStack) ->
+        // key() for the same reason as in rememberNavigationState: each stack's decorators need
+        // their own saved state slot and ViewModel store.
+        key(topLevelKey) {
+            rememberDecoratedNavEntries(
+                backStack = subStack,
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+                entryProvider = entryProvider,
+            )
+        }
+    }
+    return topLevelStack.flatMap { entriesByTopLevelKey[it].orEmpty() }
+}

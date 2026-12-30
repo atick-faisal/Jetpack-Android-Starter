@@ -59,9 +59,8 @@ import androidx.navigation3.ui.NavDisplay
 import dev.atick.compose.R
 import dev.atick.compose.navigation.TopLevelDestination
 import dev.atick.core.navigation.Navigator
-import dev.atick.core.navigation.backStack
-import dev.atick.core.navigation.rememberDefaultEntryDecorators
 import dev.atick.core.navigation.rememberNavigationState
+import dev.atick.core.navigation.toEntries
 import dev.atick.core.ui.components.AppBackground
 import dev.atick.core.ui.components.AppGradientBackground
 import dev.atick.core.ui.components.JetpackExtendedFab
@@ -167,16 +166,16 @@ private fun SignedOutNavigation(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         NavDisplay(
-            backStack = navigationState.backStack,
-            entryDecorators = rememberDefaultEntryDecorators(),
+            entries = navigationState.toEntries(
+                entryProvider {
+                    authEntries(navigator = navigator, onShowSnackbar = onShowSnackbar)
+                },
+            ),
             onBack = navigator::goBack,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding),
-            entryProvider = entryProvider {
-                authEntries(navigator = navigator, onShowSnackbar = onShowSnackbar)
-            },
         )
     }
 }
@@ -291,16 +290,16 @@ private fun SignedInNavigation(
                         ),
                     ) {
                         NavDisplay(
-                            backStack = navigationState.backStack,
-                            entryDecorators = rememberDefaultEntryDecorators(),
+                            entries = navigationState.toEntries(
+                                entryProvider {
+                                    homeEntries(navigator, onShowSnackbar)
+                                    profileEntries(onShowSnackbar)
+                                },
+                            ),
                             // Renders list and detail side by side when the window is wide
                             // enough, and as separate screens when it is not.
                             sceneStrategies = listOf(rememberListDetailSceneStrategy<NavKey>()),
                             onBack = navigator::goBack,
-                            entryProvider = entryProvider {
-                                homeEntries(navigator, onShowSnackbar)
-                                profileEntries(onShowSnackbar)
-                            },
                         )
                     }
                 }

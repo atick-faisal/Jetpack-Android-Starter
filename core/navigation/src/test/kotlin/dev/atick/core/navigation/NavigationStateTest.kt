@@ -88,4 +88,55 @@ class NavigationStateTest {
             assertThat(navigator.state.currentKey).isEqualTo(RestoreDetail)
         }
     }
+
+    @Test
+    fun `a tab removed since the state was saved is dropped from the history`() {
+        var topLevelKeys: Set<NavKey> = setOf(RestoreHome, RestoreProfile)
+
+        val restorationTester = StateRestorationTester(composeTestRule)
+        lateinit var navigator: Navigator
+
+        restorationTester.setContent {
+            val state = rememberNavigationState(
+                startKey = RestoreHome,
+                topLevelKeys = topLevelKeys,
+            )
+            navigator = remember(state) { Navigator(state) }
+        }
+        composeTestRule.runOnIdle { navigator.navigate(RestoreProfile) }
+
+        topLevelKeys = setOf(RestoreHome)
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.runOnIdle {
+            assertThat(navigator.state.topLevelStack).containsExactly(RestoreHome)
+            assertThat(navigator.state.currentKey).isEqualTo(RestoreHome)
+        }
+    }
+
+    @Test
+    fun `the start destination is added when the restored history lacks it`() {
+        var startKey: NavKey = RestoreHome
+
+        val restorationTester = StateRestorationTester(composeTestRule)
+        lateinit var navigator: Navigator
+
+        restorationTester.setContent {
+            val state = rememberNavigationState(
+                startKey = startKey,
+                topLevelKeys = setOf(RestoreHome, RestoreProfile),
+            )
+            navigator = remember(state) { Navigator(state) }
+        }
+
+        startKey = RestoreProfile
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.runOnIdle {
+            assertThat(navigator.state.currentKey).isEqualTo(RestoreHome)
+            // Back used to empty the history here, which crashed on the next read.
+            navigator.goBack()
+            assertThat(navigator.state.currentKey).isEqualTo(RestoreProfile)
+        }
+    }
 }
