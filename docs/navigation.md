@@ -104,15 +104,17 @@ fun rememberNavigationState(
 ```
 
 > [!TIP]
-> `key(topLevelKey)` is what gives each sub stack its own saved-state slot. Without it, every iteration
-> of the `associateWith` lambda shares the composition's compound key hash, so all the stacks register
-> under one key and are restored by position rather than by which destination they belong to — a tab can
-> silently come back with another tab's history after process death. `NavigationStateTest` (see
-> [Testing](#testing)) is the regression test for this.
+> `key(topLevelKey)` ties each sub stack's saved-state slot to its destination. Without it, the slot
+> depends on the position in the `associateWith` loop. If the tab order changes, a tab can silently come
+> back with another tab's history after process death. `NavigationStateTest` (see [Testing](#testing)) is
+> the regression test for this.
 
-The two lines before `NavigationState(...)` repair a restored history. An app update or a feature flag
-can remove a tab, or change the start tab, after the state was saved. Without them, the app crashes when
-it tries to show a tab that no longer has a sub stack.
+The two lines before `NavigationState(...)` repair a restored history. A feature flag, for example, can
+remove a tab or change the start tab after the state was saved. Without them, the app crashes when it
+tries to show a tab that no longer has a sub stack.
+
+The repair needs the saved key's class to still exist. Navigation 3 restores each key by its class name,
+so a saved history that names a deleted or renamed key class fails before these lines run.
 
 `NavigationState` derives the current tab and current screen from those two stacks, and never mutates
 itself — only `Navigator` does:
@@ -227,7 +229,7 @@ unequal custom keys of one class can collide if their `toString()` values are th
 its own saved state and ViewModel stores, but `NavDisplay` still tracks what it renders by content
 key, so rendering duplicates together can fail rather than produce two independent screens. Within one
 stack, simultaneous rendering of duplicate saveable-state keys can fail too. The resolved
-[Compose saveable-state 1.11.4 sources](https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-android/1.11.4/runtime-saveable-android-1.11.4-sources.jar)
+[Compose saveable-state 1.13.1 sources](https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-android/1.13.1/runtime-saveable-android-1.13.1-sources.jar)
 contain the duplicate-key check.
 
 Keep a nested destination owned by one top-level stack when following the existing design. If two
@@ -384,6 +386,26 @@ Every destination that needs a keyed argument in its ViewModel follows this four
 The entry's ViewModel store retains an existing ViewModel; the creation callback supplies arguments
 when that instance is first created. It is not a mechanism for updating an existing ViewModel's
 arguments. Put identity-bearing arguments on the key and test restoration with two different IDs.
+
+## Differences from Now in Android
+
+`core/navigation` follows [Now in Android](https://github.com/android/nowinandroid) (NIA): the same
+`NavigationState`, `Navigator` and `toEntries`. It differs on purpose in these places:
+
+| This template | NIA | Why |
+|---|---|---|
+| Screens that close themselves call `goBack(from = key)` | Screens call `goBack()` | `ItemScreen` closes itself when a save finishes, which can be after the user has switched tabs. |
+| `goBack()` does nothing at the start destination | It throws | A late or repeated call should not crash the app. |
+| `canGoBack()` and an explicit `BackHandler` | Only `NavDisplay`'s own handling | Home is both the start tab and the list pane. In a two-pane window, back would exit the app instead of closing the item. |
+| `key(topLevelKey)` around each tab's stack | No `key()` | Each tab restores its own history even if the tab order changes. |
+| A restored tab history is repaired | It is used as saved | A saved tab that is no longer top level would crash the app. |
+| Separate signed-in and signed-out graphs | One graph | NIA has no sign-in. |
+
+NIA also supports deep links through a `deepLinkKey` parameter. This template does not.
+
+This compares against NIA as of
+[`9398ea77d`](https://github.com/android/nowinandroid/commit/9398ea77d) (October 2026). Check it again
+when you bring over newer navigation changes from NIA.
 
 ## Testing
 
