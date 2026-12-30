@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it needs `java.time`.
 - `format(isCurrency = true)` always formats US dollars, instead of putting the device locale's
   currency symbol on an unconverted amount.
+- `getTmpFileUri` uses the authority `<appId>.fileprovider`, matching `TakePictureActivityContract`.
 - `compileSdk` is now 37.1, which Compose 1.13.1 requires.
 - `SyncWorker` injects `Syncable` instead of `HomeRepository`. `RepositoryModule` binds which
   repository it syncs, so replacing the example feature needs no change in `:sync`.
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `suspendRunCatching` returns a timeout inside its block as a failure. It used to be treated as
   cancellation, which left the screen loading.
 - An uncaught exception in the `@ApplicationScope` scope is logged instead of crashing the app.
+- `getFileFromContentUri` no longer fails on the second file of the same type.
 
 ## [2.0.0] - 2026-10-23
 
