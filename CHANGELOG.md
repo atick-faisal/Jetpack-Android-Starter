@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancellation, which left the screen loading.
 - An uncaught exception in the `@ApplicationScope` scope is logged instead of crashing the app.
 - `getFileFromContentUri` no longer fails on the second file of the same type.
+- Sign-up no longer accepts a single name followed by a space as a full name.
 
 ## [2.0.0] - 2026-10-23
 

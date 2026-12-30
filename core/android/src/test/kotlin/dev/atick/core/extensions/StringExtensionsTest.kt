@@ -88,4 +88,11 @@ class StringExtensionsTest {
         assertThat("Ada Lovelace-Byron".isValidFullName()).isFalse()
         assertThat(null.isValidFullName()).isFalse()
     }
+
+    @Test
+    fun `isValidFullName ignores surrounding and repeated whitespace`() {
+        assertThat("John ".isValidFullName()).isFalse()
+        assertThat(" ".isValidFullName()).isFalse()
+        assertThat(" Ada  Lovelace ".isValidFullName()).isTrue()
+    }
 }
