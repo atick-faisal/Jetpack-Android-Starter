@@ -71,6 +71,10 @@ One-time repository operations use this helper from `core/android`:
 suspend inline fun <T> suspendRunCatching(crossinline block: suspend () -> T): Result<T> {
     return try {
         Result.success(block())
+    } catch (timeoutException: TimeoutCancellationException) {
+        // Still active means the timeout was set inside the block, so it is an ordinary failure.
+        currentCoroutineContext().ensureActive()
+        Result.failure(timeoutException)
     } catch (cancellationException: CancellationException) {
         throw cancellationException
     } catch (exception: Exception) {
@@ -79,7 +83,8 @@ suspend inline fun <T> suspendRunCatching(crossinline block: suspend () -> T): R
 }
 ```
 
-It converts ordinary `Exception`s to failed Results and rethrows cancellation. It does not wrap
+It converts ordinary `Exception`s to failed Results and rethrows cancellation. A timeout set inside
+the block becomes a failed Result; a timeout set by the caller is cancellation. It does not wrap
 later emissions from a returned Flow. Data-source suspend calls may throw; observation failures
 must be handled in the collecting pipeline. `flowOn(ioDispatcher)` moves upstream work but does not
 catch errors. The state update helpers inspect returned Results; they do not catch arbitrary thrown

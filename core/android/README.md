@@ -7,7 +7,7 @@ qualifiers, and extension functions with no UI or domain dependency.
 
 | API | What it does |
 |---|---|
-| `suspendRunCatching` | `runCatching` for `suspend` functions that re-throws `CancellationException` instead of swallowing it — the repository-boundary error wrapper used everywhere |
+| `suspendRunCatching` | `runCatching` for `suspend` functions that re-throws `CancellationException` instead of swallowing it, and returns a timeout inside the block as a failure — the repository-boundary error wrapper used everywhere |
 | `OneTimeEvent<T>` | Atomic one-time consumption with non-consuming `peekContent()`; consumption does not acknowledge delivery |
 | `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher` (`di/DispatcherModule.kt`) | Qualified `CoroutineDispatcher`s — always inject rather than hardcode `Dispatchers.IO` |
 | `stateInDelayed` (`extensions/FlowExtensions.kt`) | `stateIn` with `WhileSubscribed(5000)`; collection requires a subscriber, and separate jobs launched by callbacks have their own lifetime |
@@ -18,6 +18,10 @@ qualifiers, and extension functions with no UI or domain dependency.
 suspend inline fun <T> suspendRunCatching(crossinline block: suspend () -> T): Result<T> {
     return try {
         Result.success(block())
+    } catch (timeoutException: TimeoutCancellationException) {
+        // Still active means the timeout was set inside the block, so it is an ordinary failure.
+        currentCoroutineContext().ensureActive()
+        Result.failure(timeoutException)
     } catch (cancellationException: CancellationException) {
         throw cancellationException
     } catch (exception: Exception) {
