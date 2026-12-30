@@ -188,7 +188,7 @@ fun String?.isPasswordValid(): Boolean {
  * ## Invalid Examples
  * - null → false
  * - "" → false
- * - "John" → false (only one part)
+ * - "John" or "John " → false (only one part)
  * - "John123" → false (contains numbers)
  * - "John-Doe" → false (contains hyphen - not a letter)
  * - "John Doe!" → false (contains special character)
@@ -199,8 +199,8 @@ fun String?.isPasswordValid(): Boolean {
  */
 fun String?.isValidFullName(): Boolean {
     if (this == null) return false
-    // Split the full name into parts using spaces as separators
-    val parts = split(" ")
+    // Trim first, so a trailing space does not count as an empty second part
+    val parts = trim().split(Regex("\\s+"))
 
     // Check if there are at least two parts (first name and last name)
     if (parts.size < 2) return false
