@@ -1,5 +1,5 @@
 package: name='dev.atick.compose' versionCode='20000' versionName='2.0.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
-minSdkVersion:'24'
+minSdkVersion:'26'
 targetSdkVersion:'36'
 uses-permission: name='android.permission.POST_NOTIFICATIONS'
 uses-permission: name='android.permission.FOREGROUND_SERVICE_DATA_SYNC'

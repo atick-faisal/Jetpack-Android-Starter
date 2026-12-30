@@ -12,7 +12,7 @@ configure Firebase and release signing.
   command-line runtime with `./gradlew --version` after cloning.
 - Android SDK Platform 37.1 (the project's `compileSdk`) and Android SDK Platform-Tools, installed
   through Android Studio's SDK Manager. Accept the SDK licenses when prompted.
-- An Android device or emulator running API 24 (Android 7.0) or higher. Use an emulator image with
+- An Android device or emulator running API 26 (Android 8.0) or higher. Use an emulator image with
   Google Play services when testing Google Sign-In.
 
 ## Quick Start
