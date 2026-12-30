@@ -55,7 +55,7 @@ fun EntryProviderScope<NavKey>.homeEntries(
     ) { key ->
         ItemScreen(
             itemId = key.itemId,
-            onBackClick = navigator::goBack,
+            onBackClick = { navigator.goBack(from = key) },
             onShowSnackbar = onShowSnackbar,
         )
     }
@@ -91,6 +91,9 @@ fun rememberNavigationState(
     }
 
     return remember(startKey, topLevelKeys) {
+        topLevelStack.retainAll(topLevelKeys)
+        if (startKey !in topLevelStack) topLevelStack.add(0, startKey)
+
         NavigationState(
             startKey = startKey,
             topLevelStack = topLevelStack,
@@ -106,6 +109,10 @@ fun rememberNavigationState(
 > under one key and are restored by position rather than by which destination they belong to — a tab can
 > silently come back with another tab's history after process death. `NavigationStateTest` (see
 > [Testing](#testing)) is the regression test for this.
+
+The two lines before `NavigationState(...)` repair a restored history. An app update or a feature flag
+can remove a tab, or change the start tab, after the state was saved. Without them, the app crashes when
+it tries to show a tab that no longer has a sub stack.
 
 `NavigationState` derives the current tab and current screen from those two stacks, and never mutates
 itself — only `Navigator` does:
@@ -125,14 +132,38 @@ class NavigationState(
 }
 ```
 
-`NavDisplay` needs one flat list, not a map of stacks — the `backStack` extension property flattens them
-in visit order, which is also what makes back-from-another-tab return to the start tab rather than exiting
-the app:
+`NavDisplay` needs one flat list, not a map of stacks — the `toEntries` extension joins them in visit
+order, which is also what makes back-from-another-tab return to the start tab rather than exiting the app.
+It also gives each destination its saved state and `ViewModelStore`:
 
 ```kotlin
-val NavigationState.backStack: List<NavKey>
-    get() = topLevelStack.flatMap { subStacks[it].orEmpty() }
+@Composable
+fun NavigationState.toEntries(
+    entryProvider: (NavKey) -> NavEntry<NavKey>,
+): List<NavEntry<NavKey>> {
+    val entriesByTopLevelKey = subStacks.mapValues { (topLevelKey, subStack) ->
+        key(topLevelKey) {
+            rememberDecoratedNavEntries(
+                backStack = subStack,
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+                entryProvider = entryProvider,
+            )
+        }
+    }
+    return topLevelStack.flatMap { entriesByTopLevelKey[it].orEmpty() }
+}
 ```
+
+Every tab's stack is decorated separately, even while the tab is off screen. The decorators clear a
+destination's state once it leaves the stack they were given, and returning to the start tab removes the
+other tabs from the flat list. Decorating only the flat list would therefore reset those tabs each time.
+
+A ViewModel and its `rememberSaveable` state live until the destination is popped from its own stack. A
+tab's root is never popped, so its ViewModel lives until the whole graph is removed, for example on
+sign-out.
 
 ## The `Navigator`
 
@@ -162,12 +193,22 @@ fun goBack() {
     }
 }
 
+fun goBack(from: NavKey) {
+    if (state.currentKey == from) goBack()
+}
+
 fun canGoBack(): Boolean = state.currentKey != state.startKey
 ```
 
 Calling `goBack()` from the start key does nothing — there is nowhere left to go, and only the system back
-handler finishes the activity. A screen can wire a back button straight to `navigator::goBack`; use
-`canGoBack()` to decide whether to *handle* back at all (see [Wiring `NavDisplay`](#wiring-navdisplay)).
+handler finishes the activity. Use `canGoBack()` to decide whether to *handle* back at all (see
+[Wiring `NavDisplay`](#wiring-navdisplay)).
+
+A screen that closes itself should call `navigator.goBack(from = key)` with its own key, not
+`navigator::goBack`. It stays composed while it animates out, so a second tap on back, or a save that
+finishes just after a tab switch, can arrive when another screen is already in front. Naming the screen
+makes that late call a no-op instead of closing the wrong one. Plain `goBack()` is for the system back
+handlers.
 
 ### Entry identity and duplicate destinations
 
@@ -176,15 +217,16 @@ Two identities matter in this template:
 - `Navigator` uses key equality when removing a destination from the **current** sub-stack before
   pushing it. `ItemNavKey("a")` and `ItemNavKey("b")` are different keys; navigating to `"a"` again
   moves that key to the top of this sub-stack. It does not remove an equal key from another tab.
-- Navigation 3's entry decorators use `NavEntry.contentKey`. In the pinned Navigation 3 **1.1.4**,
-  its default is **`key.toString()`**, not the key object. The saveable-state decorator passes this
-  value to `SaveableStateProvider`; lifecycle **2.11.0** uses it to select the ViewModel store owner.
+- Navigation 3's entry decorators use `NavEntry.contentKey`. In the pinned Navigation 3 **1.2.2**,
+  its default is the string **`"$key:${key::class}"`**, not the key object. The saveable-state decorator passes this
+  value to `SaveableStateProvider`; lifecycle **2.11.1** uses it to select the ViewModel store owner.
 
 For these data-class keys, different item IDs produce different default content keys. Sharing a key
 **type** is therefore not itself a collision. Equal keys in two flattened tab stacks do collide; even
-unequal custom keys can collide if their `toString()` values are the same. The decorators associate
-state by content key, and simultaneous rendering of duplicate saveable-state keys can fail rather
-than produce two independent screens. The resolved
+unequal custom keys of one class can collide if their `toString()` values are the same. `toEntries` gives each tab
+its own saved state and ViewModel stores, but `NavDisplay` still tracks what it renders by content
+key, so rendering duplicates together can fail rather than produce two independent screens. Within one
+stack, simultaneous rendering of duplicate saveable-state keys can fail too. The resolved
 [Compose saveable-state 1.11.4 sources](https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-android/1.11.4/runtime-saveable-android-1.11.4-sources.jar)
 contain the duplicate-key check.
 
@@ -195,8 +237,8 @@ key types are one option) and verify their content keys differ. Do not resolve t
 content-key policy requires a separately reviewed navigation design and restoration tests.
 
 The version-specific behavior above was checked in the published
-[Navigation 3 runtime sources](https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-android/1.1.4/navigation3-runtime-android-1.1.4-sources.jar)
-and [lifecycle decorator sources](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel-navigation3-android/2.11.0/lifecycle-viewmodel-navigation3-android-2.11.0-sources.jar).
+[Navigation 3 runtime sources](https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-android/1.2.2/navigation3-runtime-android-1.2.2-sources.jar)
+and [lifecycle decorator sources](https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel-navigation3-android/2.11.1/lifecycle-viewmodel-navigation3-android-2.11.1-sources.jar).
 Recheck this behavior when upgrading those dependencies.
 
 ## Wiring `NavDisplay`
@@ -224,30 +266,20 @@ val navigationState = rememberNavigationState(
 val navigator = remember(navigationState) { Navigator(navigationState) }
 ```
 
-`NavDisplay` renders the flattened `backStack`, and each entry gets its saved state and `ViewModelStore`
-from `rememberDefaultEntryDecorators()`:
+`NavDisplay` renders the entries from [`toEntries`](#multi-back-stack-state), which already carry their
+saved state and `ViewModelStore`:
 
 ```kotlin
 // app/src/main/kotlin/dev/atick/compose/ui/JetpackApp.kt
 NavDisplay(
-    backStack = navigationState.backStack,
-    entryDecorators = rememberDefaultEntryDecorators(),
+    entries = navigationState.toEntries(
+        entryProvider {
+            homeEntries(navigator, onShowSnackbar)
+            profileEntries(onShowSnackbar)
+        },
+    ),
     sceneStrategies = listOf(rememberListDetailSceneStrategy<NavKey>()),
     onBack = navigator::goBack,
-    entryProvider = entryProvider {
-        homeEntries(navigator, onShowSnackbar)
-        profileEntries(onShowSnackbar)
-    },
-)
-```
-
-`entryDecorators` comes from `core/navigation`:
-
-```kotlin
-@Composable
-fun rememberDefaultEntryDecorators(): List<NavEntryDecorator<NavKey>> = listOf(
-    rememberSaveableStateHolderNavEntryDecorator(),
-    rememberViewModelStoreNavEntryDecorator(),
 )
 ```
 
@@ -274,7 +306,7 @@ BackHandler(enabled = navigator.canGoBack()) { navigator.goBack() }
    if following Item's create/edit convention. Home's create FAB is explicitly conditional on the
    current top-level key in `JetpackApp.kt`; another tab's create action needs its own condition and
    callback. Registering a tab does not supply that action automatically.
-5. Preserve the existing decorators, scene strategy and explicit `BackHandler`. Verify switching
+5. Preserve `toEntries`, the scene strategy and explicit `BackHandler`. Verify switching
    tabs preserves each sub-stack, selecting the current tab pops to its root, and back from another
    tab's root follows top-level history. Returning to the start tab clears that history; back at
    the start key is left to the system.
@@ -312,7 +344,11 @@ example end to end:
 2. The entry reads it off the key and passes it to the composable:
    ```kotlin
    entry<ItemNavKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-       ItemScreen(itemId = key.itemId, onBackClick = navigator::goBack, onShowSnackbar = onShowSnackbar)
+       ItemScreen(
+           itemId = key.itemId,
+           onBackClick = { navigator.goBack(from = key) },
+           onShowSnackbar = onShowSnackbar,
+       )
    }
    ```
 3. The composable requests the ViewModel with a `creationCallback`:
@@ -354,8 +390,9 @@ arguments. Put identity-bearing arguments on the key and test restoration with t
 `core/navigation`'s own test suite covers this module directly — `NavigatorTest` builds a
 `NavigationState` by hand and exercises `navigate()`/`goBack()`'s branches, while `NavigationStateTest`
 drives an actual save/restore cycle with `StateRestorationTester` to guard the `key()` behavior described
-under [Multi-back-stack state](#multi-back-stack-state). See `core/navigation/src/test/kotlin/dev/atick/core/navigation/`
-for both. Run:
+under [Multi-back-stack state](#multi-back-stack-state). `NavigationEntriesTest` renders a real
+`NavDisplay` to check when ViewModels and saved UI state are kept or cleared. See
+`core/navigation/src/test/kotlin/dev/atick/core/navigation/` for all three. Run:
 
 ```bash
 ./gradlew :core:navigation:testDebugUnitTest :feature:home:testDebugUnitTest
