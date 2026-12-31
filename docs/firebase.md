@@ -129,12 +129,12 @@ registration still succeeds.
 
 ## Firestore Security Rules
 
-Sync (`firebase/firestore/.../FirebaseDataSourceImpl.kt`) writes to
-`/dev.atick.jetpack/{userId}/jetpacks/{jetpackId}`, one document per `FirebaseJetpack`
-(`id`, `name`, `price`, `userId`, `lastUpdated`, `lastSynced`, `serverUpdatedAt`, `deleted` —
-8 fields). The mapper leaves `serverUpdatedAt` null on writes so Firestore assigns a server
-timestamp. See [Data](data.md) for the sync algorithm. Review this example under **Firestore
-Database → Rules**, test it, and explicitly **Publish** it for your project:
+Rules decide on the server what each client may read or write, so every synced collection needs its
+own. The rules below are an example to adapt. They match the demo's remote
+model, `FirebaseJetpack`, and its path, `/dev.atick.jetpack/{userId}/jetpacks/{jetpackId}`, which is
+set in `FirebaseDataSource`. See [Data](data.md#two-way-sync) for the sync algorithm that writes these
+documents. Review the rules under **Firestore Database → Rules**, test them, and explicitly
+**Publish** them for your project:
 
 ```javascript
 rules_version = '2';
@@ -172,11 +172,26 @@ service cloud.firestore {
 }
 ```
 
+What each part protects, and what to change for your own entity:
+
+| Part | What it protects | For your entity |
+|---|---|---|
+| `isUserOwner(userId)` | Only the signed-in user whose ID is in the path can read or write there. | Keep it, and keep the user ID in the path. |
+| `size()` and the type checks | A write must contain exactly the expected fields, with the expected types. | List every field of your remote model, including the sync metadata, and update the count. |
+| `serverUpdatedAt == request.time` | The timestamp must be assigned by Firestore for this write. A client-supplied time could make other devices' pull cursors skip documents. | Keep it. The upload mapping must leave `serverUpdatedAt` null. |
+| `request.resource.data.id == resource.data.id` | An update cannot change the ID stored in the document. | Keep it if your model stores its ID. |
+| `allow delete` without a field check | Sync hard-deletes the remote document, and a delete request carries no fields to validate. | Keep it while your sync hard-deletes. |
+| Final `match /{document=**}` | States explicitly that any path without a rule of its own is denied. | Keep it, and add one `match` block per synced collection. |
+
+Change the rules together with the remote model. A field that is added, removed or renamed in only
+one of them makes Firestore reject the write at runtime.
+
+The example does not compare the document's own `id` and `userId` fields with the path, and it does
+not limit values such as text length or number range. Add the checks your data needs.
+
 Editing this Markdown example does not deploy rules. Use the Rules Playground to check an
 owner's read/create/update/delete requests and denied unauthenticated or other-user requests before
-publishing. A rule that deploys successfully can still deny the app's requests at runtime. The
-example checks ownership by path and the stated field shape; assess any additional application
-validation before using it beyond this demonstration.
+publishing. A rule that deploys successfully can still deny the app's requests at runtime.
 
 ### Deploy rules from the CLI
 
