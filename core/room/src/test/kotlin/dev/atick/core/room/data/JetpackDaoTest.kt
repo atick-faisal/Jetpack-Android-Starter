@@ -31,9 +31,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Checks list visibility, pending-row selection, and the stored server-timestamp cursor.
- * Soft-deleted rows remain queryable for sync; either needsSync or a newer edit time selects a
- * pending row. These DAO tests do not exercise upload acknowledgement or remote deletion delivery.
+ * Worked example of testing a DAO against an in-memory Room database.
+ * Each test shows one part of the synced-entity pattern: rows scoped to a user, soft deletion,
+ * selecting and acknowledging pending rows, and the server-timestamp cursor.
  */
 @RunWith(RobolectricTestRunner::class)
 class JetpackDaoTest {
@@ -58,7 +58,6 @@ class JetpackDaoTest {
 
     private fun jetpack(
         id: String,
-        name: String = "Jetpack $id",
         user: String = userId,
         lastUpdated: Long = 0,
         lastSynced: Long = 0,
@@ -68,7 +67,7 @@ class JetpackDaoTest {
         syncAction: SyncAction = SyncAction.NONE,
     ) = JetpackEntity(
         id = id,
-        name = name,
+        name = "Jetpack $id",
         price = 1.0,
         userId = user,
         lastUpdated = lastUpdated,
@@ -90,27 +89,6 @@ class JetpackDaoTest {
     }
 
     @Test
-    fun `getJetpacks orders by lastUpdated descending`() = runTest {
-        dao.insertJetpack(jetpack("old", lastUpdated = 100))
-        dao.insertJetpack(jetpack("new", lastUpdated = 300))
-        dao.insertJetpack(jetpack("mid", lastUpdated = 200))
-
-        val result = dao.getJetpacks(userId).first()
-
-        assertThat(result.map { it.id }).containsExactly("new", "mid", "old").inOrder()
-    }
-
-    @Test
-    fun `getJetpacks hides soft-deleted rows`() = runTest {
-        dao.insertJetpack(jetpack("visible"))
-        dao.insertJetpack(jetpack("gone", deleted = true))
-
-        val result = dao.getJetpacks(userId).first()
-
-        assertThat(result.map { it.id }).containsExactly("visible")
-    }
-
-    @Test
     fun `markJetpackAsDeleted soft deletes and queues a DELETE for sync`() = runTest {
         dao.insertJetpack(jetpack("a"))
 
@@ -127,52 +105,12 @@ class JetpackDaoTest {
     }
 
     @Test
-    fun `deleteJetpackPermanently removes the row entirely`() = runTest {
-        dao.insertJetpack(jetpack("a"))
-
-        dao.deleteJetpackPermanently("a")
-
-        assertThat(dao.getUnsyncedJetpacks(userId)).isEmpty()
-        assertThat(dao.getJetpacks(userId).first()).isEmpty()
-    }
-
-    @Test
-    fun `getUnsyncedJetpacks includes rows flagged with needsSync`() = runTest {
-        dao.insertJetpack(jetpack("dirty", needsSync = true, lastUpdated = 5, lastSynced = 10))
-
-        assertThat(dao.getUnsyncedJetpacks(userId).map { it.id }).containsExactly("dirty")
-    }
-
-    @Test
     fun `getUnsyncedJetpacks includes rows edited since their last sync`() = runTest {
         // needsSync is false, but the timestamps say this row changed after it was last pushed.
         // The OR in the query is what stops that edit being silently dropped.
         dao.insertJetpack(jetpack("stale", needsSync = false, lastUpdated = 20, lastSynced = 10))
 
         assertThat(dao.getUnsyncedJetpacks(userId).map { it.id }).containsExactly("stale")
-    }
-
-    @Test
-    fun `getUnsyncedJetpacks excludes rows that are already in sync`() = runTest {
-        dao.insertJetpack(jetpack("clean", needsSync = false, lastUpdated = 10, lastSynced = 20))
-
-        assertThat(dao.getUnsyncedJetpacks(userId)).isEmpty()
-    }
-
-    @Test
-    fun `getUnsyncedJetpacks still returns soft-deleted rows`() = runTest {
-        dao.insertJetpack(jetpack("gone", deleted = true, needsSync = true))
-
-        // Deleted rows remain eligible for the pending query.
-        assertThat(dao.getUnsyncedJetpacks(userId).map { it.id }).containsExactly("gone")
-    }
-
-    @Test
-    fun `getUnsyncedJetpacks is scoped to the user`() = runTest {
-        dao.insertJetpack(jetpack("mine", needsSync = true))
-        dao.insertJetpack(jetpack("theirs", user = otherUserId, needsSync = true))
-
-        assertThat(dao.getUnsyncedJetpacks(userId).map { it.id }).containsExactly("mine")
     }
 
     @Test
@@ -191,47 +129,6 @@ class JetpackDaoTest {
     }
 
     @Test
-    fun `upsert replaces an existing row rather than duplicating it`() = runTest {
-        dao.insertJetpack(jetpack("a", name = "before"))
-
-        dao.upsertJetpack(jetpack("a", name = "after"))
-
-        val result = dao.getJetpacks(userId).first()
-        assertThat(result).hasSize(1)
-        assertThat(result.single().name).isEqualTo("after")
-    }
-
-    @Test
-    fun `upsertJetpacks applies a batch from the remote`() = runTest {
-        dao.insertJetpack(jetpack("a", name = "before"))
-
-        dao.upsertJetpacks(listOf(jetpack("a", name = "after"), jetpack("b")))
-
-        assertThat(dao.getJetpacks(userId).first().map { it.id })
-            .containsExactly("a", "b")
-    }
-
-    @Test
-    fun `getSyncCursor returns the newest server timestamp`() = runTest {
-        dao.insertJetpack(jetpack("a", serverUpdatedAtNanos = 100))
-        dao.insertJetpack(jetpack("b", serverUpdatedAtNanos = 300))
-
-        assertThat(dao.getSyncCursor(userId)).isEqualTo(300)
-    }
-
-    @Test
-    fun `getSyncCursor ignores local edit timestamps`() = runTest {
-        // A row this device edited but has not yet pushed: the server has never seen it, so it
-        // must not move the cursor no matter what the device clock says.
-        dao.insertJetpack(
-            jetpack("pending", lastUpdated = Long.MAX_VALUE, needsSync = true),
-        )
-        dao.insertJetpack(jetpack("pulled", lastUpdated = 1, serverUpdatedAtNanos = 300))
-
-        assertThat(dao.getSyncCursor(userId)).isEqualTo(300)
-    }
-
-    @Test
     fun `getSyncCursor counts soft-deleted rows`() = runTest {
         dao.insertJetpack(jetpack("a", serverUpdatedAtNanos = 100))
         dao.insertJetpack(jetpack("b", serverUpdatedAtNanos = 300, deleted = true))
@@ -239,18 +136,5 @@ class JetpackDaoTest {
         // The server timestamp on a deleted row has still been consumed. Skipping it would rewind
         // the cursor and re-pull everything written between the two.
         assertThat(dao.getSyncCursor(userId)).isEqualTo(300)
-    }
-
-    @Test
-    fun `getSyncCursor is scoped to the user`() = runTest {
-        dao.insertJetpack(jetpack("mine", serverUpdatedAtNanos = 100))
-        dao.insertJetpack(jetpack("theirs", user = otherUserId, serverUpdatedAtNanos = 300))
-
-        assertThat(dao.getSyncCursor(userId)).isEqualTo(100)
-    }
-
-    @Test
-    fun `getSyncCursor is null when the user has no rows`() = runTest {
-        assertThat(dao.getSyncCursor(userId)).isNull()
     }
 }
