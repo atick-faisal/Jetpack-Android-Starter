@@ -38,7 +38,7 @@ This file provides AI coding agents with project-specific instructions, conventi
 ./gradlew test
 
 # Run tests for specific module
-./gradlew :feature:home:test
+./gradlew :feature:settings:test
 
 # Run instrumentation tests
 ./gradlew connectedAndroidTest
