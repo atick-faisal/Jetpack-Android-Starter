@@ -18,6 +18,8 @@ If you want to discuss on something then feel free to present your opinions, vie
 - Verify `./gradlew build` is passing before raising a PR.
 - Reformat code with Spotless before raising a PR: `./gradlew spotlessApply --init-script gradle/init.gradle.kts --no-configuration-cache`
   (the init script flag is required — see [Build & Tooling](docs/build-and-tooling.md)).
+- Use demo code in tests and docs only as a worked example of a template pattern, and do not test or
+  document the demo's own behaviour. [Demo Code](AGENTS.md#demo-code) lists what counts as demo.
 
 ### Comments and docs
 
