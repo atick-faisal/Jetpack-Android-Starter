@@ -37,6 +37,8 @@ one entity, `SyncWorker` needs a `Syncable` repository, and the app needs a star
    `app/build.gradle.kts` and the Dokka list in the root `build.gradle.kts`.
 6. **REST example, optional**: `JetpackRestApi` and `NetworkPost` in `:core:network` are also demo
    code. Nothing above depends on them.
+7. **Demo check**: delete `scripts/demo_boundary.toml`. The check that keeps demo code out of tests
+   and docs passes without it.
 
 If you have already released an app with the demo's tables, read
 [schema changes](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/docs/data.md#room-persistence-and-schema-changes) before step 1. Finish with

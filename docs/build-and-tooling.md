@@ -282,6 +282,29 @@ Every other run, including your own PRs, fork PRs and `repository_dispatch`, sti
 - APK badging is not updated automatically. A bump that changes merged-manifest permissions
   still fails [APK badging](#apk-badging) until someone reviews and updates the golden file.
 
+### Demo code boundary
+
+The example app is deleted by adopters, so tests and docs may use it only to show a template
+pattern. [Demo Code](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/AGENTS.md#demo-code)
+states the rule and lists what counts as demo code. `scripts/check_demo_boundary.py` enforces it:
+
+```bash
+just demo-boundary
+```
+
+`scripts/demo_boundary.toml` lists the demo directories, the demo type names, and the files that may
+use them. The check covers Markdown files and Kotlin or Java test sources, including files you have
+not staged yet. It fails on:
+
+- a test inside a demo directory, unless the file is listed;
+- any other test, or a Markdown file, that names a demo type, unless the file is listed.
+
+To fix a failure, use template code or a starter feature such as Settings as the example. Add the
+file to `allowed` only when nothing else shows the pattern. The check matches names, so it cannot
+tell whether a listed file explains a pattern or the demo itself; that still needs a reviewer.
+
+When you delete the demo, delete `scripts/demo_boundary.toml` too. Without it, the check passes.
+
 ### Gradle Managed Devices
 
 `GradleManagedDevices.kt` registers two virtual devices Gradle can boot and tear down itself, so
@@ -401,7 +424,7 @@ still satisfies that predicate; an explicit `--scan` request is a separate choic
 |---|---|---|
 | `ci.yml` (🚀 Build & Validate) | Pull request; `repository_dispatch` type `libs-versions-updated` | `lint` job: Spotless check, `:build-logic:convention:check`. `build` job: Dependency Guard (regenerated and committed on Renovate PRs), unit tests, `:lint:test`, project build, Android Lint (uploaded to Code Scanning), APK badging check |
 | `cd.yml` (🚀 Release APK) | Tag push `v*.*.*` | `lint` → `build` (assembles the signed release) → `github-release` and `play-store-release` (Fastlane) |
-| `docs.yml` (📚 Documentation Validation & Deployment) | Pull request; push to `main` | Validates real API/site output; a separate main-only job deploys the validated artifact |
+| `docs.yml` (📚 Documentation Validation & Deployment) | Pull request; push to `main` | Checks the [demo code boundary](#demo-code-boundary) and validates real API/site output; a separate main-only job deploys the validated artifact |
 | `claude.yml` (Claude Code) | Issue/PR comments and reviews | Claude Code GitHub Action automation — not part of the build pipeline |
 
 ## Release

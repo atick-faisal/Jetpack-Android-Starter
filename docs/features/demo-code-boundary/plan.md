@@ -1,7 +1,7 @@
 ---
 slug: demo-code-boundary
 title: Keep Demo Code Out of Tests and Docs
-status: in-progress
+status: shipped
 created: 2026-12-31
 ---
 
