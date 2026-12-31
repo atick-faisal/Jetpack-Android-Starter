@@ -417,7 +417,7 @@ under [Multi-back-stack state](#multi-back-stack-state). `NavigationEntriesTest`
 `core/navigation/src/test/kotlin/dev/atick/core/navigation/` for all three. Run:
 
 ```bash
-./gradlew :core:navigation:testDebugUnitTest :feature:home:testDebugUnitTest
+./gradlew :core:navigation:testDebugUnitTest
 ```
 
 When adding a destination, test equal-key re-navigation, distinct argument keys, top-level history,

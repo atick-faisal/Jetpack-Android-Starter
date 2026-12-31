@@ -499,7 +499,7 @@ suites that cover loading and overlapping calls.
 Run from the repository root, substituting the module name for an approved new feature:
 
 ```bash
-./gradlew :feature:home:testDebugUnitTest :core:navigation:testDebugUnitTest
+./gradlew :feature:settings:testDebugUnitTest :core:navigation:testDebugUnitTest
 ./gradlew :core:room:testDebugUnitTest :data:testDebugUnitTest
 ./gradlew :app:assembleDebug
 ./gradlew spotlessCheck --init-script gradle/init.gradle.kts --no-configuration-cache

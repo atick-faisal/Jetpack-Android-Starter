@@ -13,7 +13,7 @@ Run these commands from the repository root. Start with the JDK 21 and Android S
 | Build debug APK | `./gradlew assembleDebug` | `app/build/outputs/apk/debug/app-debug.apk` |
 | Install debug app | `./gradlew installDebug` | Connected device or running emulator; launch the app afterward |
 | Unit tests | `./gradlew test` | Module reports under `<module>/build/reports/tests/`; includes Robolectric tests |
-| One module's unit tests | `./gradlew :feature:home:testDebugUnitTest` | HTML report in `feature/home/build/reports/tests/testDebugUnitTest/` |
+| One module's unit tests | `./gradlew :feature:settings:testDebugUnitTest` | HTML report in `feature/settings/build/reports/tests/testDebugUnitTest/` |
 | Device tests | `./gradlew connectedAndroidTest` | Device/emulator visible to `adb devices`; reports under `<module>/build/reports/androidTests/connected/` |
 | Custom lint tests | `./gradlew :lint:test` | Report in `lint/build/reports/tests/test/` |
 | Android lint | `./gradlew lint` | Reports under `<module>/build/reports/` |
