@@ -155,7 +155,7 @@
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div><span class="brief-comment">
-              <p class="paragraph"><strong>Purpose:</strong> Local Room storage observed by the Home UI, with metadata used by <code class="lang-kotlin">HomeRepositoryImpl</code> in <code class="lang-kotlin">:data</code> to select pending changes for Firestore sync.</p>
+              <p class="paragraph"><strong>Purpose:</strong> The app's Room database and the data source that exposes it to <code class="lang-kotlin">:data</code>. Screens observe this storage through a repository, and sync uses the metadata stored with each row to find pending changes.</p>
             </span></div>
         </div>
       </div>
@@ -220,7 +220,7 @@
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div><span class="brief-comment">
-              <p class="paragraph"><strong>Purpose:</strong> The template's reference feature — a Jetpack list with create/edit/delete, offline support, and background sync. The one feature the <a href="https://github.com/atick-faisal/Jetpack-Android-Starter/blob/c8f9ee2d5738bf38fd0260cef914efd4a0dfad26/docs/guide.md">Guide</a> walks through end to end.</p>
+              <p class="paragraph"><strong>Purpose:</strong> Demo code. A small list and edit feature that shows the template's patterns working together. It is a worked example, not part of the template: delete it once you have your own feature.</p>
             </span></div>
         </div>
       </div>
@@ -285,7 +285,7 @@
                 <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
               </span></span></div>
           <div><span class="brief-comment">
-              <p class="paragraph"><strong>Purpose:</strong> The remote sync target for <code class="lang-kotlin">:data</code>'s offline-first <code class="lang-kotlin">home</code> feature — read/write access to a per-user Firestore collection.</p>
+              <p class="paragraph"><strong>Purpose:</strong> The remote side of two-way sync: read/write access to a per-user Firestore collection, used by the synced repository in <code class="lang-kotlin">:data</code>.</p>
             </span></div>
         </div>
       </div>
