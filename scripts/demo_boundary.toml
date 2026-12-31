@@ -1,0 +1,65 @@
+# Which code is demo code, and which tests and docs may use it. Read by check_demo_boundary.py.
+# The rule is in AGENTS.md, under "Demo Code". Delete this file together with the demo: without it,
+# the check passes.
+#
+# Paths are relative to the repository root. "*" matches any characters, including "/".
+
+# Demo directories. A test in one of them has to be listed in `allowed`.
+paths = [
+    "feature/home/*",
+    "data/src/*/kotlin/dev/atick/data/model/home/*",
+    "data/src/*/kotlin/dev/atick/data/repository/home/*",
+]
+
+# Demo names, matched as whole words. The `Jetpack` model is left out on purpose, because the word
+# is also the name of this template and of the Android libraries.
+types = [
+    "HomeNavKey",
+    "HomeNavigation",
+    "HomeRepository",
+    "HomeRepositoryImpl",
+    "HomeScreen",
+    "HomeScreenData",
+    "HomeViewModel",
+    "ItemNavKey",
+    "ItemScreen",
+    "ItemScreenData",
+    "ItemViewModel",
+    "JetpackEntity",
+    "JetpackDao",
+    "FirebaseJetpack",
+    "JetpackRestApi",
+    "NetworkPost",
+]
+
+# Tests and docs that may use demo code. Add a file only if it uses the demo to show a template
+# pattern, and nothing else in the repository can show it.
+allowed = [
+    # Tests that show a pattern nothing else covers: an in-memory DAO, and a synced repository.
+    "core/room/src/test/kotlin/dev/atick/core/room/data/JetpackDaoTest.kt",
+    "data/src/test/kotlin/dev/atick/data/repository/home/HomeRepositoryImplTest.kt",
+
+    # Guides that use the demo as their worked example.
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "docs/architecture.md",
+    "docs/components.md",
+    "docs/data.md",
+    "docs/firebase.md",
+    "docs/guide.md",
+    "docs/navigation.md",
+    "docs/state-management.md",
+    "docs/troubleshooting.md",
+
+    # READMEs of the demo module, and of modules that currently hold or use demo types.
+    "core/network/README.md",
+    "core/room/README.md",
+    "data/README.md",
+    "feature/home/README.md",
+    "firebase/firestore/README.md",
+    "sync/README.md",
+
+    # Records of past and planned work, not guidance to copy.
+    "CHANGELOG.md",
+    "docs/features/*",
+]
