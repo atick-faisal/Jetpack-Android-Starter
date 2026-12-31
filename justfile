@@ -5,7 +5,7 @@ default:
 verify:
     #!/usr/bin/env bash
     failed=""
-    for check in spotless convention-plugins dependency-guard test lint-tests build android-lint badging docs; do
+    for check in spotless convention-plugins dependency-guard test lint-tests build android-lint badging demo-boundary docs; do
         echo "▶ just $check"
         {{just_executable()}} "$check" || failed="$failed $check"
     done
@@ -43,6 +43,10 @@ android-lint:
 # Release manifest/permissions match the badging golden file (ci.yml › build)
 badging:
     ./gradlew :app:checkReleaseBadging
+
+# Tests and docs use demo code only where scripts/demo_boundary.toml allows it (docs.yml)
+demo-boundary:
+    .venv/bin/python scripts/check_demo_boundary.py
 
 # Docs: script tests, real Dokka, strict MkDocs build, link check (docs.yml)
 docs:

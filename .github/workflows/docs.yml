@@ -53,6 +53,9 @@ jobs:
       - name: 🧪 Test Site Preparation
         run: python -m unittest discover -s scripts -p 'test_*.py'
 
+      - name: 🚧 Check Demo Code Boundary
+        run: python scripts/check_demo_boundary.py
+
       - name: 🏗️ Generate Real API Documentation
         run: ./gradlew dokkaGeneratePublicationHtml -PdocsRevision="$DOCS_REVISION"
 
