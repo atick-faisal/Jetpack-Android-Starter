@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `firebase.json`, so `firebase deploy --only firestore:rules` deploys `firestore.rules`.
 - `FOREGROUND_SERVICE_DATA_SYNC` permission, required by the sync foreground service on Android 14+.
+- `just demo-boundary`, also run in CI, fails when a test or doc uses the example app without being
+  listed in `scripts/demo_boundary.toml`. Delete that file together with the example app.
 
 ### Changed
 

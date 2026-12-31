@@ -83,12 +83,13 @@ Run `just` with no arguments to see every recipe. The ones you will need most:
 | `just format` | Apply ktlint formatting. Run before every commit. |
 | `just test` | Unit tests only. Fast inner loop. |
 | `just docs` | Docs site build and link check. |
+| `just demo-boundary` | Checks that tests and docs follow the [demo code](#demo-code) rule. |
 
 Things that will trip you up:
 
 - `just verify` is slow (full build, release lint, Dokka). Iterate with the one
   named recipe that matters, then finish with `verify`.
-- `just docs` needs `.venv` with the docs packages; set it up per
+- `just docs` and `just demo-boundary` need `.venv` with the docs packages; set it up per
   [Local documentation preview](docs/build-and-tooling.md#local-documentation-preview).
 - The docs link checker scans every git-tracked `.md`, including `docs/goal.md`
   and `docs/features/**`. A broken relative link in a plan fails `just docs`.
@@ -126,6 +127,12 @@ deletes it. One rule follows:
   `firebase:analytics`, `benchmarks` and `build-logic`.
 
 The name `Jetpack` alone does not mean demo: `JetpackButton` and `JetpackApp` are template code.
+
+`just demo-boundary` fails when a test or doc uses demo code without being listed in
+`scripts/demo_boundary.toml`. Use template code or a starter feature as the example instead. Add a
+file to the list only when nothing else shows the pattern. The check cannot judge content, so follow
+the rule inside listed files too. See
+[Demo code boundary](docs/build-and-tooling.md#demo-code-boundary).
 
 ### Architecture Pattern
 **Two-Layer Architecture** (simplified from Android's three-layer approach):
