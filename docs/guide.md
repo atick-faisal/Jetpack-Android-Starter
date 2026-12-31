@@ -467,105 +467,32 @@ with `@HiltViewModel`; an assisted ViewModel also needs its factory and the Scre
 
 ## Testing
 
-This complete test file exercises the **existing Home ViewModel**, whose delete method propagates
-returned Results correctly. Place `HomeFeatureExampleTest.kt` in
-`feature/home/src/test/kotlin/dev/atick/feature/home/ui/home/` when trying the example. It starts active state collection, observes real fake-repository data, and suspends the
-write so loading is observable. It checks a successful operation and a returned failure without
-recommending Item's current failed-save behavior. No Hilt instrumentation graph is required.
+Test the repository and the ViewModel separately. Pass each one a fake of the layer below through its
+constructor, so no Hilt test graph is needed. Settings has a reference suite for each. Read them, then
+copy the one you need:
 
-```kotlin
-package dev.atick.feature.home.ui.home
+| Layer | Reference suite | What it shows |
+|---|---|---|
+| Repository | [`SettingsRepositoryImplTest`](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/data/src/test/kotlin/dev/atick/data/repository/settings/SettingsRepositoryImplTest.kt) | Reading through the exposed Flow, checking that writes reach the data source, and getting a failed `Result` when a source throws |
+| ViewModel | [`SettingsViewModelTest`](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/feature/settings/src/test/kotlin/dev/atick/feature/settings/ui/SettingsViewModelTest.kt) | Collecting the state before acting on it, checking that writes reach the repository, and finding a returned failure in `UiState.error` |
 
-import androidx.lifecycle.viewModelScope
-import app.cash.turbine.test
-import com.google.common.truth.Truth.assertThat
-import dev.atick.core.testing.rule.MainDispatcherRule
-import dev.atick.data.model.home.Jetpack
-import dev.atick.data.repository.home.HomeRepository
-import dev.atick.data.utils.SyncProgress
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.test.runTest
-import org.junit.Rule
-import org.junit.Test
+To adapt them to your feature:
 
-class HomeFeatureExampleTest {
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+1. Add `testImplementation(projects.core.testing)` to the module. It provides `MainDispatcherRule`,
+   the shared fakes, Turbine, and Truth.
+2. Put the test in the same package as the class it tests, under `src/test/kotlin/`.
+3. Write the fakes: data sources for a repository test, the repository interface for a ViewModel test.
+   Back each observable Flow with a `MutableStateFlow`, and add a switch that makes writes fail, like
+   `failWith` in `SettingsViewModelTest`.
+4. Assert the observable state, the returned failures, and the exact fields persisted.
 
-    @Test
-    fun `successful delete clears loading and updates the observed list`() = runTest {
-        checkDelete(Result.success(Unit))
-    }
+`SettingsViewModelTest` runs under Robolectric because its ViewModel reads the app locale. A ViewModel
+that calls no Android APIs does not need that runner.
 
-    @Test
-    fun `failed delete clears loading and preserves the item with an error`() = runTest {
-        checkDelete(Result.failure(IllegalStateException("delete failed")))
-    }
-
-    private suspend fun checkDelete(result: Result<Unit>) {
-        val item = Jetpack(id = "compose", name = "Compose")
-        val repository = ExampleHomeRepository(item)
-        val viewModel = HomeViewModel(repository)
-        try {
-            viewModel.homeUiState.test {
-                var initial = awaitItem()
-                while (initial.data.jetpacks.isEmpty()) initial = awaitItem()
-                assertThat(initial.data.jetpacks).containsExactly(item)
-
-                viewModel.deleteJetpack(item)
-                assertThat(awaitItem().loading).isTrue()
-                assertThat(repository.deletedId).isEqualTo(item.id)
-
-                repository.completion.complete(result)
-                val finished = expectMostRecentItem()
-                assertThat(finished.loading).isFalse()
-                assertThat(finished.error.peekContent()).isSameInstanceAs(result.exceptionOrNull())
-                if (result.isSuccess) {
-                    assertThat(finished.data.jetpacks).isEmpty()
-                } else {
-                    assertThat(finished.data.jetpacks).containsExactly(item)
-                }
-                cancelAndIgnoreRemainingEvents()
-            }
-        } finally {
-            viewModel.viewModelScope.cancel()
-        }
-    }
-}
-
-private class ExampleHomeRepository(item: Jetpack) : HomeRepository {
-    private val items = MutableStateFlow(listOf(item))
-    val completion = CompletableDeferred<Result<Unit>>()
-    var deletedId: String? = null
-        private set
-
-    override fun getJetpacks(): Flow<List<Jetpack>> = items
-    override fun getJetpack(id: String): Flow<Jetpack> =
-        items.map { rows -> rows.first { it.id == id } }
-
-    override suspend fun createOrUpdateJetpack(jetpack: Jetpack): Result<Unit> =
-        Result.success(Unit)
-
-    override suspend fun markJetpackAsDeleted(jetpack: Jetpack): Result<Unit> {
-        deletedId = jetpack.id
-        return completion.await().also { result ->
-            if (result.isSuccess) items.value = items.value.filterNot { it.id == jetpack.id }
-        }
-    }
-
-    override suspend fun sync(): Flow<SyncProgress> = emptyFlow()
-}
-```
-
-`MainDispatcherRule` runs eagerly by default, which makes the completion assertions deterministic
-here. This is not an overlap/concurrency test. Adapt the fake to your own repository and assert its
-observable behavior, returned failures, and the exact fields persisted. The
-[Item input example](state-management.md#testing) separately covers raw price text.
+That suite does not check that `loading` is true while a write runs, because its fake returns
+immediately. To check it, suspend the fake's write on a `CompletableDeferred` and complete it from the
+test. [State Management](state-management.md#testing) walks through a ViewModel test and lists the
+suites that cover loading and overlapping calls.
 
 ### Validate the integrated feature
 

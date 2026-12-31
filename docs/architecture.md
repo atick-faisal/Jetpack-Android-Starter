@@ -215,7 +215,7 @@ verify writes and failed `Result` values. Run it with:
 ```
 
 Use `MainDispatcherRule` for ViewModel tests that use `Dispatchers.Main`; see
-[`ItemViewModelTest`](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/fix/docs-v3/feature/home/src/test/kotlin/dev/atick/feature/home/ui/item/ItemViewModelTest.kt).
+[`SettingsViewModelTest`](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/feature/settings/src/test/kotlin/dev/atick/feature/settings/ui/SettingsViewModelTest.kt).
 These examples demonstrate specific behavior; they do not establish sync concurrency, upgrade, or
 complete application coverage. [Adding Features](guide.md#testing) links to further test support.
 

@@ -231,54 +231,46 @@ and preserving locale refresh behavior.
 
 ## Testing
 
-Place the following complete example alongside Item's existing unit tests in `feature:home`.
-The module already has the test dependencies. The fake is supplied explicitly; no Hilt test graph
-or database is needed. Turbine starts collection before editing, so the exposed shared state actually
-observes the change. This example checks input preservation, not repository persistence.
+[`SettingsViewModelTest`](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/feature/settings/src/test/kotlin/dev/atick/feature/settings/ui/SettingsViewModelTest.kt)
+is the ViewModel test to copy. This excerpt checks that a failed write reaches `UiState.error`:
 
 ```kotlin
-package dev.atick.feature.home.ui.item
+// Excerpt from SettingsViewModelTest; imports, other tests, and the fake repository are omitted.
+@RunWith(RobolectricTestRunner::class)
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
 
-import app.cash.turbine.test
-import com.google.common.truth.Truth.assertThat
-import dev.atick.core.testing.rule.MainDispatcherRule
-import dev.atick.data.model.home.Jetpack
-import dev.atick.data.repository.home.HomeRepository
-import dev.atick.data.utils.SyncProgress
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.test.runTest
-import org.junit.Rule
-import org.junit.Test
-
-class ItemInputExampleTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val repository = FakeSettingsRepository()
+    private val viewModel = SettingsViewModel(repository)
+
     @Test
-    fun `keeps a trailing decimal point`() = runTest {
-        val viewModel = ItemViewModel(InputRepository(), existingJetpackId = null)
-        viewModel.itemUiState.test {
-            assertThat(awaitItem().data.jetpackPrice).isEmpty()
-            viewModel.updatePrice("1.")
-            assertThat(awaitItem().data.jetpackPrice).isEqualTo("1.")
+    fun `a failing write surfaces the error in UiState rather than throwing`() = runTest {
+        val boom = IllegalStateException("write failed")
+        repository.failWith = boom
+
+        viewModel.settingsUiState.test {
+            awaitItem()
+
+            viewModel.updateDarkThemeConfig(DarkThemeConfig.DARK)
+
+            // A returned failure becomes an error event; this test does not render a snackbar.
+            val errored = expectMostRecentItem()
+            assertThat(errored.loading).isFalse()
+            assertThat(errored.error.getContentIfNotHandled()).isSameInstanceAs(boom)
             cancelAndIgnoreRemainingEvents()
         }
     }
 }
-
-private class InputRepository : HomeRepository {
-    override fun getJetpacks(): Flow<List<Jetpack>> = emptyFlow()
-    override fun getJetpack(id: String): Flow<Jetpack> = emptyFlow()
-    override suspend fun createOrUpdateJetpack(jetpack: Jetpack): Result<Unit> =
-        Result.success(Unit)
-    override suspend fun markJetpackAsDeleted(jetpack: Jetpack): Result<Unit> =
-        Result.success(Unit)
-    override suspend fun sync(): Flow<SyncProgress> = emptyFlow()
-}
 ```
 
-Run `./gradlew :feature:home:testDebugUnitTest`. `MainDispatcherRule` uses an eager test dispatcher
+The fake repository is passed to the constructor, so no Hilt test graph or database is needed.
+Turbine starts collection before the update, so the shared state is active and observes the change.
+Robolectric is needed only because this ViewModel reads the app locale.
+
+Run `./gradlew :feature:settings:testDebugUnitTest`. `MainDispatcherRule` uses an eager test dispatcher
 by default. That is useful here, but does not exercise calls queued before loading becomes true.
 Use a controlled dispatcher and suspended operations when testing overlap or edits during save.
 
@@ -290,7 +282,7 @@ The existing suites provide complementary coverage:
 | `UiStateContractTest` | Queued overlap, thrown exceptions, cancellation, suspended edits |
 | `StatefulComposableEventTest` | Actual Compose effect cancellation and replacement-error behavior |
 | `OneTimeEventTest` | Consumption and peeking, including concurrent access |
-| `ItemViewModelTest` | Raw input/parsing, current failed save/load behavior, Home/Item collector accumulation |
+| `SettingsViewModelTest` | Collected settings, writes reaching the repository, returned write failure, collector accumulation |
 
 Tests documenting current defects are characterization tests, not evidence that those behaviors are
 desirable. Inspect error content with `peekContent()` when the assertion must not consume it. Clear
@@ -301,5 +293,5 @@ ViewModel scopes in lifetime tests so their separately launched collectors are c
 - [Architecture](architecture.md) — UI and data boundaries
 - [Data](data.md) — repository Result/Flow contracts and local-first persistence
 - [Navigation](navigation.md) — destination arguments and event integration
-- [Guide](guide.md) — feature integration and a complete Home delete test
+- [Guide](guide.md) — feature integration and the test suites to copy
 - [Core UI Module](https://github.com/atick-faisal/Jetpack-Android-Starter/blob/main/core/ui/README.md)
