@@ -1,7 +1,7 @@
 # Data Layer
 
 Repositories combine data sources and expose data to ViewModels. This guide explains how to choose
-storage, wire dependencies, extend persistence, and follow the Home feature's current sync behavior.
+storage, wire dependencies, extend persistence, and adapt the two-way sync pattern.
 See [Architecture](architecture.md#module-dependencies) for the module graph.
 
 ## Data sources
@@ -305,6 +305,12 @@ content and device timestamps but leaves the server timestamp null for Firestore
 
 ## Two-way sync
 
+This section describes the sync pattern for any entity that is stored in Room and copied to
+Firestore. The worked example is `HomeRepositoryImpl.sync()` in `:data`. To sync your own entity,
+implement `Syncable` in its repository and select that repository in `bindSyncable`; see
+[Connect a synced feature to the worker](guide.md#connect-a-synced-feature-to-the-worker). A copy of
+the algorithm also copies its [limitations](#delivery-and-conflict-limitations).
+
 The `SyncManager` contract lives in `:data`; `:sync` binds `SyncManagerImpl`, which requests unique
 one-time WorkManager work through `Sync.initialize()`. There is no periodic sync configured.
 `ExistingWorkPolicy.KEEP` ignores a request while matching unfinished work exists; it does not queue
@@ -319,29 +325,34 @@ is reachable, and requesting expedited work does not guarantee an immediate star
 
 ### Algorithm and metadata
 
-Collecting `HomeRepositoryImpl.sync()` performs these steps:
+`sync()` returns a cold Flow. Collecting it performs these steps:
 
 1. Read the authenticated user ID from DataStore.
-2. Read one snapshot of rows matching `lastUpdated > lastSynced OR needsSync = 1` for that user.
+2. Read one snapshot of that user's pending rows: `lastUpdated > lastSynced OR needsSync = 1`.
 3. For each row, upload `UPSERT`, hard-delete the remote document for `DELETE`, or perform no remote
-   operation for `NONE`. After that branch succeeds, call `markAsSynced(id)` and emit push progress.
-   Acknowledgement clears `needsSync`/action and stamps a local millisecond `lastSynced`.
-4. Read `MAX(serverUpdatedAtNanos)` for the user, including soft-deleted rows (use zero if absent).
+   operation for `NONE`. After that branch succeeds, mark the row as synced by ID and emit push
+   progress. This acknowledgement clears `needsSync`/`syncAction` and stamps a local millisecond
+   `lastSynced`.
+4. Read the pull cursor: `MAX(serverUpdatedAtNanos)` for the user, including soft-deleted rows (use
+   zero if absent).
 5. Query Firestore with strict `serverUpdatedAt > cursor`, then individually upsert each returned
-   mapped entity into Room and emit pull progress. This is not a single transactional batch.
+   document into Room and emit pull progress. This is not a single transactional batch.
 
-| Field | Units/source | Used by the current implementation |
+A synced entity carries these fields next to its own content:
+
+| Field | Units/source | Purpose |
 |---|---|---|
-| `lastUpdated` | Epoch milliseconds, editing device | Set on create/update; list ordering/display and pending query comparison with `lastSynced`. Carried to/from Firestore. |
+| `userId` | Firebase user ID | Owner. Filters the pending query and the cursor, and selects the user's Firestore path. |
+| `lastUpdated` | Epoch milliseconds, editing device | Set on create/update; compared with `lastSynced` to find pending rows. Carried to/from Firestore. |
 | `lastSynced` | Epoch milliseconds, uploading device | Set in the uploaded model and separately on local acknowledgement; pending query input. Carried back from Firestore, not local-only. |
-| `needsSync` / `syncAction` | Local boolean/action | Explicit pending flag and push operation; pulled mappings use defaults `false` / `NONE`. |
-| `deleted` | Boolean carried to/from Firestore | Local soft-delete marker; list query excludes it. The normal delete push hard-deletes the remote document. |
+| `needsSync` / `syncAction` | Local boolean/action | Explicit pending flag and push operation; pulled rows use defaults `false` / `NONE`. |
+| `deleted` | Boolean carried to/from Firestore | Local soft-delete marker; list queries must exclude it. The normal delete push hard-deletes the remote document. |
 | `serverUpdatedAt` / `serverUpdatedAtNanos` | Firestore timestamp / epoch nanoseconds in Room | Server write time used for the strict pull cursor. Includes timestamps on locally deleted rows. |
 
-`JetpackEntity.toFirebaseJetpack()` leaves `@get:ServerTimestamp serverUpdatedAt` null, so Firestore
-fills it on write. The pull mapping copies that value into `serverUpdatedAtNanos`, retaining
-nanosecond precision. A write does not directly store its assigned server timestamp in Room; a
-later pull can do that. This is not an exactly-once echo guarantee. The
+The upload mapping must leave the remote model's `@get:ServerTimestamp serverUpdatedAt` null, so
+that Firestore fills it on write. The pull mapping copies that value into `serverUpdatedAtNanos`,
+retaining nanosecond precision. A write does not directly store its assigned server timestamp in
+Room; a later pull can do that. This is not an exactly-once echo guarantee. The
 [example security rules](firebase.md#firestore-security-rules) require `serverUpdatedAt == request.time`;
 the annotation alone does not enforce what other clients may write.
 
@@ -353,28 +364,29 @@ local copy.
 ```mermaid
 sequenceDiagram
     participant W as SyncWorker
-    participant R as HomeRepositoryImpl
+    participant R as Repository (Syncable)
     participant L as Room (local)
     participant F as Firestore (remote)
 
     W->>R: collect sync()
-    R->>L: getUnsyncedJetpacks(userId), one snapshot
-    loop each pending entity
+    R->>L: read the user's pending rows, one snapshot
+    loop each pending row
         R->>F: upsert or hard delete (NONE skips remote)
-        R->>L: markAsSynced(id)
+        R->>L: mark as synced by ID
         R-->>W: push progress
     end
-    R->>L: getSyncCursor(userId), includes deleted rows
-    R->>F: pullJetpacks(userId, syncedAfterNanos)
-    loop each returned entity
-        R->>L: upsertJetpack(remoteJetpack)
+    R->>L: read the pull cursor, includes deleted rows
+    R->>F: query documents newer than the cursor
+    loop each returned document
+        R->>L: upsert into Room
         R-->>W: pull progress
     end
 ```
 
 ### Delivery and conflict limitations
 
-Push-before-pull describes ordering, not conflict protection:
+Push-before-pull describes ordering, not conflict protection. Any entity synced this way has these
+limits:
 
 - A row written after the pending snapshot waits for another pass. A request dropped by `KEEP`
   does not guarantee that pass; there is no automatic drain loop.
@@ -388,15 +400,17 @@ Push-before-pull describes ordering, not conflict protection:
   that the result was a complete server snapshot. Cache-gap behavior still needs SDK integration
   verification.
 
-These limitations are recorded for separate sync-consistency and pull-checkpoint work. Do not infer
-eventual delivery, conflict resolution, or multi-device deletion propagation from a successful pass.
-Legacy documents missing `serverUpdatedAt` are excluded even with cursor zero; legacy writers and
-new rules also need a staged compatibility plan. Follow the
+The starter does not resolve these limits. Before release, decide which of them your data can
+tolerate. Do not infer eventual delivery, conflict resolution, or multi-device deletion propagation
+from a successful pass.
+
+Documents missing `serverUpdatedAt` are excluded even with cursor zero. Data written before that
+field existed, and older app versions that still omit it, need a staged compatibility plan. Follow the
 [upgrade guidance](firebase.md#existing-installs-and-documents) before updating an existing project.
 
 ### Progress, retries, and errors
 
-`SyncWorker` collects the repository's cold progress Flow on `@IoDispatcher`, calls `setForeground`
+`SyncWorker` collects the repository's progress Flow on `@IoDispatcher`, calls `setForeground`
 before collection, and updates notification counts after each emitted item. If the system refuses
 foreground execution, as Android 12+ can when the app is in the background, the worker logs it and
 continues syncing without the foreground service. `SyncProgress` carries
@@ -406,7 +420,7 @@ item progress. The current notification uses the counts, not the progress messag
 For a running indicator, observe `SyncManager.isSyncing` in a ViewModel and expose it as state for
 lifecycle-aware UI collection. It is `true` only for `RUNNING` work, not work waiting on constraints,
 retry delay, or completion. It is not an upload acknowledgement or detailed progress API. A manual
-refresh button would be an extension; the Home UI does not currently provide one.
+refresh button would be an extension; no screen in the starter provides one.
 
 The worker returns success if collection finishes. Its `catch (Exception)` requests retry while
 `runAttemptCount < TOTAL_SYNC_ATTEMPTS` (`3`): up to four attempts in total, with retry returned on failure at counts 0, 1, and 2 and failure
@@ -415,10 +429,9 @@ exponential starting at 30 seconds (nominally 30, 60, 120 seconds for these retr
 system scheduling can delay execution further.
 
 The catch also includes `CancellationException`; it does not explicitly preserve cancellation as
-`suspendRunCatching` does. This is a recorded lifecycle follow-up, not a guarantee that cancelled
-work will retry. Earlier local acknowledgements/upserts are not rolled back when a later operation
-fails. Inspect WorkManager state and worker logs when diagnosing sync; see
-[Sync troubleshooting](troubleshooting.md#sync).
+`suspendRunCatching` does. Do not rely on cancelled work being retried. Earlier local
+acknowledgements/upserts are not rolled back when a later operation fails. Inspect WorkManager state
+and worker logs when diagnosing sync; see [Sync troubleshooting](troubleshooting.md#sync).
 
 ## Further reading
 
