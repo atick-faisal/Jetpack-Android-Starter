@@ -25,6 +25,8 @@ one entity, `SyncWorker` needs a `Syncable` repository, and the app needs a star
 1. **Room**: in `:core:room`, replace `JetpackEntity` and `JetpackDao` with your own types in
    `JetpackDatabase`, `DaoModule`, `LocalDataSource` and `LocalDataSourceImpl`. Delete both files and
    `JetpackDaoTest`. `SyncAction` is declared in `JetpackEntity.kt`; move it first if you sync.
+   Increase `version` in `JetpackDatabase`, even if you have only run the starter on your own device.
+   Room fails to open an existing database whose tables changed under the same version.
 2. **Firestore**: in `:firebase:firestore`, replace `FirebaseJetpack` in `FirebaseDataSource` and
    `FirebaseDataSourceImpl`, then delete it. The timestamp helpers used by the pull are in the same
    file; move them first if you sync. Change `firestore.rules` to match your model, as described in
