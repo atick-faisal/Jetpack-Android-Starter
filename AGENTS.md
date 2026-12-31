@@ -107,6 +107,26 @@ Things that will trip you up:
 - **Navigation**: Jetpack Navigation 3 (`NavKey`, `Navigator`, multi-back-stack) — see [Navigation](docs/navigation.md)
 - **Build**: Gradle 9.6.1, AGP 9.3.1, Java 21
 
+### Demo Code
+This repo is a template. The example app inside it shows the patterns working, and an adopter
+deletes it. One rule follows:
+
+> Demo code may appear in tests and docs only as a worked example of a template pattern. The demo's
+> own behaviour gets no tests and no docs. Nothing that survives deleting the demo may depend on it.
+
+- **Demo**: `feature/home`; `model/home` and `repository/home` in `data`; `JetpackEntity`,
+  `JetpackDao`; `FirebaseJetpack`; `JetpackRestApi`, `NetworkPost`; the document shape in
+  `firestore.rules`.
+- **Starter features**: `auth`, `settings` and `profile`, in both `feature/` and `data`. Most
+  adopters keep them. Test and document them only as far as they show a pattern.
+- **Template code that currently names demo types**: `JetpackDatabase`, `LocalDataSource`,
+  `FirebaseDataSource`, `NetworkDataSource`, their Hilt modules, `RepositoryModule`, and the app
+  shell. Do not add more demo references to it.
+- **Template**: everything else, including the rest of `core:*`, `sync`, `lint`, `firebase:auth`,
+  `firebase:analytics`, `benchmarks` and `build-logic`.
+
+The name `Jetpack` alone does not mean demo: `JetpackButton` and `JetpackApp` are template code.
+
 ### Architecture Pattern
 **Two-Layer Architecture** (simplified from Android's three-layer approach):
 1. **UI Layer**: `feature/*` modules with Composables + ViewModels (MVVM)
@@ -126,7 +146,8 @@ Every screen follows the `UiState<T>` pattern defined in `core:ui`:
   but calls queued before loading is set can overlap.
 - `StatefulComposable`: renders the loading/error/content UI for a `UiState`
 
-Shortened HomeViewModel excerpt; imports, annotations, and other members are omitted:
+Shortened excerpt from the demo's `HomeViewModel`, shown only to illustrate the pattern; imports,
+annotations, and other members are omitted:
 
 ```kotlin
 // feature/home/.../HomeViewModel.kt
@@ -147,7 +168,8 @@ and [error-event delivery limitations](docs/state-management.md#onetimeeventt). 
 provide the helpers with the ViewModel scope.
 
 ### Navigation Pattern
-Jetpack Navigation 3 — type-safe `NavKey`s, no string routes, no `NavController`/`NavHost`:
+Jetpack Navigation 3 — type-safe `NavKey`s, no string routes, no `NavController`/`NavHost`. Shortened
+excerpt from the demo's `HomeNavigation`, shown only to illustrate the pattern:
 
 ```kotlin
 // feature/home/.../HomeNavigation.kt
@@ -298,9 +320,9 @@ files; never a hardcoded version string.
 ✅ Use `suspendRunCatching` for error handling in repositories
 ✅ Use dispatcher qualifiers (`@IoDispatcher`, `@MainDispatcher`)
 ✅ Return `Flow` for observable data, `Result<T>` for one-time operations
-✅ Keep Home observations local-first through Room; use the repository contracts for other sources
+✅ Keep synced data local-first: screens observe local storage through a repository, and sync updates that storage
 ✅ Respect the declared module boundaries above and in the architecture guide
-✅ Add unit tests for new ViewModels/repositories using `core:testing`'s `MainDispatcherRule` and fakes
+✅ Add unit tests for new template ViewModels/repositories and an adopter's own features (not [demo code](#demo-code)) using `core:testing`'s `MainDispatcherRule` and fakes
 
 ### ASK FIRST
 ⚠️ Adding new Gradle dependencies
