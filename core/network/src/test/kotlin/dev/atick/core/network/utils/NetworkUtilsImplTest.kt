@@ -18,6 +18,7 @@ package dev.atick.core.network.utils
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
@@ -28,11 +29,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowConnectivityManager
 import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /**
- * Checks the initial capability sample with an active network, without INTERNET capability, and
- * without an active network. These tests do not establish callback ordering or Internet reachability.
+ * Checks the initial capability sample, the states reported by callbacks, and that the sample never
+ * follows a callback. Callbacks are fired by hand, so these tests do not establish when Android sends
+ * them or whether the Internet is reachable.
  */
 @RunWith(RobolectricTestRunner::class)
 class NetworkUtilsImplTest {
@@ -78,6 +84,54 @@ class NetworkUtilsImplTest {
         }
     }
 
+    @Test
+    fun `emits LOST when the network is lost`() = runTest {
+        setInternetCapability(hasInternet = true)
+
+        networkUtils.getCurrentState().test {
+            assertThat(awaitItem()).isEqualTo(NetworkState.CONNECTED)
+
+            registeredCallback().onLost(activeNetwork())
+
+            assertThat(awaitItem()).isEqualTo(NetworkState.LOST)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `emits UNAVAILABLE while traffic is blocked and CONNECTED once unblocked`() = runTest {
+        setInternetCapability(hasInternet = true)
+
+        networkUtils.getCurrentState().test {
+            assertThat(awaitItem()).isEqualTo(NetworkState.CONNECTED)
+
+            registeredCallback().onBlockedStatusChanged(activeNetwork(), true)
+            assertThat(awaitItem()).isEqualTo(NetworkState.UNAVAILABLE)
+
+            registeredCallback().onBlockedStatusChanged(activeNetwork(), false)
+            assertThat(awaitItem()).isEqualTo(NetworkState.CONNECTED)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    @Config(shadows = [LostDuringRegistration::class])
+    fun `drops the initial sample when a callback has already reported`() = runTest {
+        // The sample would say CONNECTED, but the callback has already said LOST.
+        setInternetCapability(hasInternet = true)
+
+        networkUtils.getCurrentState().test {
+            assertThat(awaitItem()).isEqualTo(NetworkState.LOST)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun registeredCallback(): ConnectivityManager.NetworkCallback =
+        shadowOf(connectivityManager).networkCallbacks.single()
+
+    private fun activeNetwork(): Network = checkNotNull(connectivityManager.activeNetwork)
+
     /**
      * Replaces the capabilities reported for the active network, which is what the initial
      * emission is derived from.
@@ -91,5 +145,17 @@ class NetworkUtilsImplTest {
             connectivityManager.activeNetwork,
             capabilities,
         )
+    }
+
+    /** Reports the network as lost before `registerDefaultNetworkCallback` returns. */
+    @Implements(ConnectivityManager::class)
+    class LostDuringRegistration : ShadowConnectivityManager() {
+        @Implementation
+        override fun registerDefaultNetworkCallback(
+            networkCallback: ConnectivityManager.NetworkCallback,
+        ) {
+            super.registerDefaultNetworkCallback(networkCallback)
+            networkCallback.onLost(checkNotNull(activeNetwork))
+        }
     }
 }

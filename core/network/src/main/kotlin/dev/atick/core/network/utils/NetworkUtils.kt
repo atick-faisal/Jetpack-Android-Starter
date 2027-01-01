@@ -26,12 +26,18 @@ import kotlinx.coroutines.flow.Flow
  */
 interface NetworkUtils {
     /**
-     * Returns a cold [Flow] that samples the active network's INTERNET capability before registering
-     * a default-network callback. Sampling and registration are not an atomic snapshot.
+     * Returns a cold [Flow] that registers a default-network callback, then samples the active
+     * network's INTERNET capability. The sample is dropped if a callback has already reported, so it
+     * never replaces a newer state. Android may still be completing the registration when the sample
+     * is taken, so a network lost in that short gap can be missed.
      *
-     * The sample emits [NetworkState.CONNECTED] or [NetworkState.UNAVAILABLE]. Subsequent callbacks
-     * emit CONNECTED, [NetworkState.LOST], or UNAVAILABLE; LOSING and capability changes are logged
+     * The sample emits [NetworkState.CONNECTED] or [NetworkState.UNAVAILABLE]. Callbacks emit
+     * CONNECTED, [NetworkState.LOST], or UNAVAILABLE; LOSING and capability changes are logged
      * without emitting. Consecutive equal values are suppressed.
+     *
+     * From API 29, a network whose traffic Android blocks for this app emits UNAVAILABLE, and
+     * CONNECTED once unblocked. CONNECTED can be emitted briefly before the block is reported.
+     * Earlier versions do not report blocking.
      *
      * Each collector registers its own callback, removed when collection closes. Callback
      * registration errors can terminate collection.

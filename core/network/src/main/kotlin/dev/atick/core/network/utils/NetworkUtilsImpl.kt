@@ -42,13 +42,20 @@ internal class NetworkUtilsImpl @Inject constructor(
      * @return [Flow] of [NetworkState].
      */
     override fun getCurrentState(): Flow<NetworkState> = callbackFlow {
-        // Seed from active-network capabilities before callback registration; the two can race.
-        trySend(currentNetworkState())
+        // Callbacks arrive on another thread. The lock stops the initial sample from being sent after,
+        // and so overwriting, a newer state from a callback.
+        val lock = Any()
+        var callbackReported = false
+
+        fun report(state: NetworkState) = synchronized(lock) {
+            callbackReported = true
+            trySend(state)
+        }
 
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 super.onAvailable(network)
-                trySend(NetworkState.CONNECTED)
+                report(NetworkState.CONNECTED)
                 Timber.i("NETWORK CONNECTED")
             }
 
@@ -59,13 +66,13 @@ internal class NetworkUtilsImpl @Inject constructor(
 
             override fun onLost(network: Network) {
                 super.onLost(network)
-                trySend(NetworkState.LOST)
+                report(NetworkState.LOST)
                 Timber.i("NETWORK CONNECTION LOST")
             }
 
             override fun onUnavailable() {
                 super.onUnavailable()
-                trySend(NetworkState.UNAVAILABLE)
+                report(NetworkState.UNAVAILABLE)
                 Timber.i("NETWORK UNAVAILABLE")
             }
 
@@ -85,11 +92,19 @@ internal class NetworkUtilsImpl @Inject constructor(
                 Timber.i("LINK PROPERTIES CHANGED")
             }
 
+            // Called from API 29. onAvailable also fires for a blocked network, just before this.
             override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
-                Timber.i("BLOCKED STATUS CHANGED")
+                super.onBlockedStatusChanged(network, blocked)
+                report(if (blocked) NetworkState.UNAVAILABLE else NetworkState.CONNECTED)
+                Timber.i("BLOCKED STATUS CHANGED: $blocked")
             }
         }
         connectivityManager.registerDefaultNetworkCallback(callback)
+
+        // No callback fires while there is no default network, so the initial state has to be sampled.
+        synchronized(lock) {
+            if (!callbackReported) trySend(currentNetworkState())
+        }
 
         awaitClose {
             connectivityManager.unregisterNetworkCallback(callback)
