@@ -22,27 +22,30 @@ import retrofit2.http.Path
 
 /**
  * Retrofit API interface for Jetpack.
+ *
+ * Paths have no leading slash, so they resolve against the whole base URL. A leading slash would drop
+ * any path in it, such as `/v1/`.
  */
 interface JetpackRestApi {
 
     /**
      * Retrieves a list of network posts from the specified endpoint.
      *
-     * This function uses the HTTP GET method to retrieve a list of network posts from the "/posts" endpoint.
+     * This function uses the HTTP GET method to retrieve a list of network posts from the "photos" endpoint.
      *
      * @return A [List] of [NetworkPost] objects representing the retrieved network posts.
      */
-    @GET("/photos")
+    @GET("photos")
     suspend fun getPosts(): List<NetworkPost>
 
     /**
      * Retrieves a network post with the specified ID from the designated endpoint.
      *
-     * This function uses the HTTP GET method to retrieve a single network post with the given ID from the "/posts/{id}" endpoint.
+     * This function uses the HTTP GET method to retrieve a single network post with the given ID from the "photos/{id}" endpoint.
      *
      * @param id The ID of the network post to retrieve.
      * @return A [NetworkPost] object representing the retrieved network post.
      */
-    @GET("/photos/{id}")
+    @GET("photos/{id}")
     suspend fun getPost(@Path("id") id: Int): NetworkPost
 }
