@@ -35,6 +35,8 @@ object InterceptorModule {
     /**
      * Provides a [HttpLoggingInterceptor] for logging network requests and responses.
      *
+     * Debug builds log full bodies. Credential headers are redacted, but a token inside a body is not.
+     *
      * @return A [HttpLoggingInterceptor] instance.
      */
     @Provides
@@ -43,6 +45,9 @@ object InterceptorModule {
         return HttpLoggingInterceptor { message ->
             Timber.i(message)
         }.apply {
+            redactHeader("Authorization")
+            redactHeader("Cookie")
+            redactHeader("Set-Cookie")
             if (BuildConfig.DEBUG) {
                 setLevel(HttpLoggingInterceptor.Level.BODY)
             }
