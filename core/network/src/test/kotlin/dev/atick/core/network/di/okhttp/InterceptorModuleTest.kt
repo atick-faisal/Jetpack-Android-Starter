@@ -30,8 +30,8 @@ import org.junit.Test
 import timber.log.Timber
 
 /**
- * Checks that credential headers never reach the log. A second interceptor answers the request, so
- * nothing is sent over the network.
+ * Checks that redacted headers and query parameters never reach the log. A second interceptor answers
+ * the request, so nothing is sent over the network.
  */
 class InterceptorModuleTest {
 
@@ -49,7 +49,7 @@ class InterceptorModuleTest {
     fun tearDown() = Timber.uproot(tree)
 
     @Test
-    fun `redacts credential headers in the debug log`() {
+    fun `redacts credential headers and query parameters in the debug log`() {
         // Release builds log nothing, so there would be nothing to check.
         assumeTrue(BuildConfig.DEBUG)
 
@@ -67,17 +67,22 @@ class InterceptorModuleTest {
             }
             .build()
         val request = Request.Builder()
-            .url("https://example.com/")
+            .url("https://example.com/?token=$SECRET&access_token=$SECRET&key=$SECRET&api_key=$SECRET&page=2")
             .header("Authorization", "Bearer $SECRET")
+            .header("Proxy-Authorization", "Basic $SECRET")
             .header("Cookie", "session=$SECRET")
+            .header("X-Api-Key", SECRET)
             .build()
 
         client.newCall(request).execute().close()
 
         val log = logs.joinToString("\n")
         assertThat(log).contains("Authorization: ")
+        assertThat(log).contains("Proxy-Authorization: ")
         assertThat(log).contains("Cookie: ")
         assertThat(log).contains("Set-Cookie: ")
+        assertThat(log).contains("X-Api-Key: ")
+        assertThat(log).contains("page=2")
         assertThat(log).doesNotContain(SECRET)
     }
 
