@@ -51,7 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showing as online while offline.
 - Traffic that Android blocks for the app counts as offline on Android 10 and later.
 - REST paths keep the path of `BACKEND_URL`, such as `/v1/`, instead of dropping it.
-- Debug network logs redact the `Authorization`, `Cookie` and `Set-Cookie` headers.
+- Debug network logs redact common credential headers, such as `Authorization` and `Cookie`, and query
+  parameters, such as `token` and `api_key`.
 - `core:network` and `firebase:auth` compile only the `local.properties` key they use into
   `BuildConfig`, instead of every key in the file.
 

@@ -32,8 +32,12 @@ interface JetpackRestApi {
 - Traffic that Android blocks for the app reports `UNAVAILABLE`, but only from API 29. `CONNECTED` can
   appear briefly first.
 - Write endpoint paths without a leading slash. With one, Retrofit drops any path in the base URL.
-- Debug builds log full request and response bodies. `Authorization`, `Cookie` and `Set-Cookie` headers
-  are redacted; a token inside a body is not.
+- Debug builds log URLs, headers and full request and response bodies. Only these names are redacted:
+  the `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie` and `X-Api-Key` headers, and the
+  `token`, `access_token`, `key` and `api_key` query parameters. Add the names your API uses in
+  `InterceptorModule`. A token in a URL path or a body is still logged.
+- Coil’s `DebugLogger` also logs image URLs in debug builds, without any redaction. If your image URLs
+  carry credentials, remove it from `CoilModule`.
 - `NetworkState.LOSING` is declared but never emitted; the callback logs it without
   sending a state.
 - The app uses this module’s connectivity monitor and shared image-loader configuration even
