@@ -33,6 +33,13 @@ android {
 
 secrets {
     defaultPropertiesFileName = "secrets.defaults.properties"
+    // The plugin copies every key in local.properties into BuildConfig. Ignore all but the one this
+    // module reads; to add a key, extend the pattern: "^(?!(GOOGLE_WEB_CLIENT_ID|OTHER_KEY)$)".
+    //
+    // Assign a new list. The plugin's default list is one object shared by every module, so
+    // ignoreList.add() here would also filter the keys of the other modules.
+    // https://github.com/google/secrets-gradle-plugin/blob/99169bbd5a734146b5648394098c0b70103cca83/secrets-gradle-plugin/src/main/java/com/google/android/libraries/mapsplatform/secrets_gradle_plugin/SecretsPluginExtension.kt#L29-L38
+    ignoreList = mutableListOf("^(?!GOOGLE_WEB_CLIENT_ID$)")
 }
 
 dependencies {

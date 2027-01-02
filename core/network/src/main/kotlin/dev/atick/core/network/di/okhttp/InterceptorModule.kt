@@ -35,6 +35,9 @@ object InterceptorModule {
     /**
      * Provides a [HttpLoggingInterceptor] for logging network requests and responses.
      *
+     * Debug builds log URLs, headers and full bodies. Only the headers and query parameters named
+     * below are redacted, so add the names your API uses. A token in a URL path or a body is logged.
+     *
      * @return A [HttpLoggingInterceptor] instance.
      */
     @Provides
@@ -43,6 +46,12 @@ object InterceptorModule {
         return HttpLoggingInterceptor { message ->
             Timber.i(message)
         }.apply {
+            redactHeader("Authorization")
+            redactHeader("Proxy-Authorization")
+            redactHeader("Cookie")
+            redactHeader("Set-Cookie")
+            redactHeader("X-Api-Key")
+            redactQueryParams("token", "access_token", "key", "api_key")
             if (BuildConfig.DEBUG) {
                 setLevel(HttpLoggingInterceptor.Level.BODY)
             }
